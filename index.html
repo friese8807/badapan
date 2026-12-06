@@ -1004,6 +1004,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .expn{display:none;margin-top:10px;padding:12px;border-radius:12px;background:var(--soft)}.expn.open{display:block}
 .exw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.exw button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}.exw button.on{background:var(--p-stop);color:var(--p-stop-ink);border-color:transparent}
 .exrow{display:flex;gap:8px}.exrow input{flex:1;min-width:0;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.exrow .btn{width:auto;margin:0;padding:0 18px}
+.exorow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.exorow span{flex:1;min-width:0}.exorow b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exorow small{color:var(--muted);font-size:12px}.exorow .btn{width:auto;margin:0;padding:6px 14px;font-size:13px}
 .psep{display:flex;align-items:center;gap:8px;margin:22px 2px 10px;color:var(--muted);font-size:13px;font-weight:800}.psep::before,.psep::after{content:'';flex:1;height:1px;background:var(--line,rgba(0,0,0,.12))}.psep b{font-weight:800}
 .ppast .pc{opacity:.72}
 .wleg{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:3px;white-space:nowrap;flex:none;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.2);border-radius:8px;padding:3px 7px;font-size:10.5px;font-weight:700;color:var(--ink);pointer-events:none}
@@ -1896,7 +1897,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796573473';
+const BUILD = '1796573843';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2787,7 +2788,11 @@ const exPanel = b => `<div class="expn" id="expn">
     <div class="exw">${exWords(b).map(w => `<button type="button" data-exword="${esc(w)}">${esc(w)}</button>`).join('')}</div>
     <div class="exrow"><input id="exw" maxlength="20" placeholder="빼고 싶은 단어" autocomplete="off"><button class="btn" type="button" data-exadd="${esc(b.id)}">추가</button></div>
     <div class="sub" id="exhit" style="min-height:1.3em;margin-top:4px"></div>
-    ${(S.data.admin.keywords.exclude || []).length ? `<div class="sub">지금 빼는 단어: ${S.data.admin.keywords.exclude.map(esc).join(', ')}</div>` : ''}</div>`;
+    ${(S.data.admin.keywords.exclude || []).length ? `<div class="sub">지금 빼는 단어 ${S.data.admin.keywords.exclude.length}개: ${S.data.admin.keywords.exclude.map(esc).join(', ')}</div>` : ''}
+    <div class="exorg"><div class="sub" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">기관 통째로 빼기</div>
+    ${[...new Set([b.org, b.demand].filter(Boolean))].map(o => `<div class="exorow"><span><b>${esc(o)}</b><small>지금 목록 ${exOrgHit(o)}건</small></span><button class="btn ghost" type="button" data-exorg="${esc(o)}">빼기</button></div>`).join('')}
+    ${(S.data.admin.keywords.exOrgs || []).length ? `<div class="sub" style="margin-top:4px">지금 빼는 기관 ${S.data.admin.keywords.exOrgs.length}곳: ${S.data.admin.keywords.exOrgs.map(esc).join(', ')}</div>` : ''}</div></div>`;
+const exOrgHit = o => (S.data.bids || []).filter(x => (x.org + ' ' + (x.demand || '')).includes(o)).length;
 const exHitShow = () => { const w = document.getElementById('exw')?.value.trim(), o = document.getElementById('exhit'); if (o) o.textContent = w && w.length >= 2 ? `지금 목록에서 ${exHit(w)}건에 이 단어가 있어요` : ''; };
 const canEx = () => isAdmin() && !!S.data.admin?.keywords;
 function bidSheet(id) {
@@ -3329,8 +3334,9 @@ async function adminSheet(kind) {
     sb.innerHTML = `<h2 style="margin:0 0 10px;font-size:18px">관심 단어·발주처</h2>
       <label class="field">공고명에 들어갈 단어 (쉼표로 구분)<textarea id="kw" rows="5">${esc(k.words.join(', '))}</textarea></label>
       <label class="field">꼭 챙길 발주처 (쉼표로 구분)<textarea id="ko" rows="4">${esc(k.orgs.join(', '))}</textarea></label>
-      <label class="field">빼고 싶은 단어 (쉼표로 구분)<textarea id="kx" rows="2">${esc(k.exclude.join(', '))}</textarea></label>
-      <button class="btn" data-kw-save>저장</button><p class="note">다음 수집(매시 정각)부터 적용돼요.</p>`;
+      <label class="field">빼고 싶은 단어 (쉼표로 구분, ${(k.exclude || []).length}/500)<textarea id="kx" rows="4">${esc(k.exclude.join(', '))}</textarea></label>
+      <label class="field">빼고 싶은 기관 (쉼표로 구분, 공고기관·수요기관 이름에 들어 있으면 빠져요, ${(k.exOrgs || []).length}/300)<textarea id="kxo" rows="3">${esc((k.exOrgs || []).join(', '))}</textarea></label>
+      <button class="btn" data-kw-save>저장</button><p class="note">빼는 단어·기관은 저장하면 바로 목록에 적용돼요. 관심 단어·발주처는 다음 수집(매시 정각)부터 적용돼요.</p>`;
   }
   if (kind === 'feedback') {
     const L = await api('feedbackAll');
@@ -3873,10 +3879,16 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-exadd]'))) { const w = document.getElementById('exw').value.trim(), k = S.data.admin.keywords, ex = k.exclude || [];
       if (w.length < 2) return AppKit.toast('두 글자 이상 써 주세요');
       if (ex.includes(w)) return AppKit.toast(`'${w}'는 이미 빼는 단어예요`);
-      if (ex.length >= 30) return AppKit.toast('빼는 단어는 30개까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
+      if (ex.length >= 500) return AppKit.toast('빼는 단어는 500개까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
       el.disabled = true;
-      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: [...ex, w] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
+      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: [...ex, w], exOrgs: k.exOrgs || [] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
       sheet.close(); AppKit.toast(`'${w}'를 빼는 단어에 넣었어요`); return refresh(); }
+    if ((el = q('[data-exorg]'))) { const o = el.dataset.exorg, k = S.data.admin.keywords, xo = k.exOrgs || [];
+      if (xo.includes(o)) return AppKit.toast(`'${o}'는 이미 빼는 기관이에요`);
+      if (xo.length >= 300) return AppKit.toast('빼는 기관은 300곳까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
+      el.disabled = true;
+      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: k.exclude || [], exOrgs: [...xo, o] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
+      sheet.close(); AppKit.toast(`'${o}' 공고를 빼기로 했어요`); return refresh(); }
     if ((el = q('[data-vote]'))) { const r = await api('bidVote', { id: el.dataset.id, vote: el.dataset.vote }); patchBid(el.dataset.id, r);
       if (el.dataset.vote === '참여') AppKit.toast(r.myVote === '참여' ? '참여 의사를 본부 모두에게 알렸어요' : '참여를 취소했어요'); return; }
     if ((el = q('[data-cadd]'))) { const ta = document.getElementById('cmt'); const text = ta.value.trim(); if (!text) return AppKit.toast('의견을 적어 주세요');
@@ -3907,7 +3919,7 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-reject]'))) { if (!AppKit.sure(el, '정말 거절')) return; S.data.admin = await api('reject', { id: el.dataset.reject }); rerender(); paintBell(); if (sheet.isOpen && sb.querySelector('.todo')) newsSheet(); return AppKit.toast('거절했어요'); }
     if ((el = q('[data-mdel]'))) { if (!AppKit.sure(el)) return; await api('memberDel', { id: el.dataset.mdel }); el.closest('.cm').remove(); return AppKit.toast('계정을 지우고 로그인을 모두 끊었어요'); }
     if ((el = q('[data-kw-save]'))) { const sp = id => document.getElementById(id).value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
-      S.data.admin.keywords = await api('keywords', { words: sp('kw'), orgs: sp('ko'), exclude: sp('kx') }); S.data.keywords = S.data.admin.keywords.words; sheet.close(); return AppKit.toast('저장했어요'); }
+      S.data.admin.keywords = await api('keywords', { words: sp('kw'), orgs: sp('ko'), exclude: sp('kx'), exOrgs: sp('kxo') }); S.data.keywords = S.data.admin.keywords.words; sheet.close(); return AppKit.toast('저장했어요'); }
     if ((el = q('[data-act]'))) {
       const a = el.dataset.act;
       if (a === 'privacy' || a === 'install') return infoSheet(a);
@@ -4051,7 +4063,7 @@ const Demo = (() => {
       case 'projDel': D.projects = D.projects.filter(x => x.id !== p.id); return D.projects;
       case 'sessionOut': D.sessions = D.sessions.filter(s => s.id !== p.id); return D.sessions;
       case 'approve': case 'reject': D.admin.pending = D.admin.pending.filter(u => u.id !== p.id); if (a === 'approve') D.admin.memberCount++; return D.admin;
-      case 'keywords': D.admin.keywords = { words: p.words, orgs: p.orgs, exclude: p.exclude }; return D.admin.keywords;
+      case 'keywords': D.admin.keywords = { words: p.words, orgs: p.orgs, exclude: p.exclude, exOrgs: p.exOrgs || [] }; return D.admin.keywords;
       case 'members': return D.members.map((n, i) => ({ id: 'm' + i, name: n, company: i % 3 === 1 ? '엘티메트릭' : '올포랜드', team: '해양SI 1팀', role: i ? 'member' : 'admin', email: i === 4 ? '' : 'user' + i + '@example.com', last: iso(i * 7), digest: i % 3 !== 2, notify: i % 2 === 0 }));
       case 'memberMail': return {};
       case 'access': return [{ name: '서의성', at: iso(0), action: '불러오기', device: 'iPhone iOS 18', via: '홈화면 앱' }, { name: '김해솔', at: iso(1), action: '로그인', device: 'Android', via: '브라우저' }, { name: '알 수 없음', at: iso(4), action: '로그인', device: 'Windows', via: '브라우저', fail: true }];

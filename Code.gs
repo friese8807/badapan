@@ -88,17 +88,19 @@ function kw_() {
   const k = getSetting_('keywords', DEFAULT_KW);
   if (k.v !== 4) {
     const u = (a, b) => (a || []).concat(b || []).filter((x, i, arr) => x && arr.indexOf(x) === i);
-    const m = { v: 4, words: u(k.words, DEFAULT_KW.words), orgs: u(k.orgs, DEFAULT_KW.orgs), exclude: (k.exclude || []).filter(x => BUILTIN_EXCLUDE.indexOf(x) < 0) };
+    const m = { v: 4, words: u(k.words, DEFAULT_KW.words), orgs: u(k.orgs, DEFAULT_KW.orgs), exclude: (k.exclude || []).filter(x => BUILTIN_EXCLUDE.indexOf(x) < 0), exOrgs: k.exOrgs || [] };
     try { setSetting_('keywords', m); } catch (e) {}
     return m;
   }
   return k;
 }
-function excluded_(title, kw) { title = String(title || ''); return (kw.exclude || []).concat(BUILTIN_EXCLUDE).some(w => w && title.indexOf(w) >= 0); }
+/* 빼는 단어(제목) 또는 빼는 기관(공고기관·수요기관 이름에 포함)이면 true */
+function excluded_(title, kw, org) { title = String(title || ''); org = String(org || '');
+  return (kw.exclude || []).concat(BUILTIN_EXCLUDE).some(w => w && title.indexOf(w) >= 0) || (kw.exOrgs || []).some(o => o && org.indexOf(o) >= 0); }
 function relevant_(title, org, kw) {
   title = String(title || ''); org = String(org || '');
   const has = w => w && title.indexOf(w) >= 0;
-  if ((kw.exclude || []).concat(BUILTIN_EXCLUDE).some(has)) return null;
+  if (excluded_(title, kw, org)) return null;
   const tech = TECH.some(has), survey = tech || has('조사');
   const ctx = CTX.some(has) || ALF_PLACE.some(has) || /해양|수산|항만|해수|조사원/.test(org) || (kw.orgs || []).some(o => org.indexOf(o) >= 0);
   // 1) 해양·GIS 고유 단어 — 육상에도 쓰이는 단어(측량·수로·ISP …)는 바다·GIS 맥락이 있을 때만
@@ -476,7 +478,7 @@ const ACTIONS = {
   } },
   keywords: { role: 'admin', run: (me, r) => {
     const L = (a, n) => (Array.isArray(a) ? a : []).map(s => clip_(s, 20)).filter(Boolean).slice(0, n);
-    const k = { words: L(r.words, 600), orgs: L(r.orgs, 40), exclude: L(r.exclude, 30) };
+    const k = { words: L(r.words, 600), orgs: L(r.orgs, 40), exclude: L(r.exclude, 500), exOrgs: (Array.isArray(r.exOrgs) ? r.exOrgs : []).map(s => clip_(s, 40)).filter(Boolean).slice(0, 300) };
     k.v = 4; setSetting_('keywords', k); return k;
   } },
   access: { role: 'admin', run: () => rows_('접속').slice(-80).reverse().map(x => ({ at: x.at, name: x.name, action: x.action, device: x.device, via: x.via, fail: !!x.fail })) },
@@ -581,7 +583,7 @@ function bids_(me) {
   const isOpen = b => !!opened[String(b.no || '').split('-')[0]];
   return rows_('공고').filter(b => str_(b.close) >= (b.kind === 'R&D공고' ? fromRnd : from) || (b.kind !== 'R&D공고' && (stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여')) && !isOpen(b)))
     // 빼는 단어가 제목에 있으면 담당·관심(별)·'참여'가 아닌 한 뺀다 ('불참'·'보류'를 눌렀다고 다시 보이지 않게)
-    .filter(b => !excluded_(b.title, kw) || b.owner || stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여'))
+    .filter(b => !excluded_(b.title, kw, b.org + ' ' + b.demand) || b.owner || stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여'))
     .filter(b => b.owner || b.kind === 'R&D공고' || relevant_(b.title, b.org + ' ' + b.demand, kw) || stars.some(touched(b.id)) || votes.some(touched(b.id)) || cms.some(touched(b.id)))
     .map(b => {
     const v = {}; let my = '';
