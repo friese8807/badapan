@@ -1896,7 +1896,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796573237';
+const BUILD = '1796573473';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2783,7 +2783,7 @@ const EX_STOP = ['및', '등', '위한', '사업', '용역', '구축', '운영',
 const exWords = b => [...new Set(String(b.title || '').replace(/\d{4}년도?|\(.*?\)|\[.*?\]/g, ' ').split(/[^가-힣A-Za-z0-9]+/).filter(w => w.length >= 2 && !EX_STOP.includes(w)))].slice(0, 12);
 const exHit = w => w ? (S.data.bids || []).filter(x => String(x.title || '').includes(w)).length : 0;
 const exPanel = b => `<div class="expn" id="expn">
-    <div class="sub" style="margin-bottom:6px">단어를 누르거나 직접 써 주세요. 이 단어가 제목에 든 공고는 다음 새로고침부터 안 보여요 (관심·의견 있는 공고는 그대로).</div>
+    <div class="sub" style="margin-bottom:6px">단어를 누르거나 직접 써 주세요. 이 단어가 제목에 든 공고는 바로 목록에서 빠져요 ('불참'·'보류'를 누른 공고도 빠지고, 관심 표시·'참여'·담당 공고만 남아요).</div>
     <div class="exw">${exWords(b).map(w => `<button type="button" data-exword="${esc(w)}">${esc(w)}</button>`).join('')}</div>
     <div class="exrow"><input id="exw" maxlength="20" placeholder="빼고 싶은 단어" autocomplete="off"><button class="btn" type="button" data-exadd="${esc(b.id)}">추가</button></div>
     <div class="sub" id="exhit" style="min-height:1.3em;margin-top:4px"></div>

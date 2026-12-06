@@ -94,6 +94,7 @@ function kw_() {
   }
   return k;
 }
+function excluded_(title, kw) { title = String(title || ''); return (kw.exclude || []).concat(BUILTIN_EXCLUDE).some(w => w && title.indexOf(w) >= 0); }
 function relevant_(title, org, kw) {
   title = String(title || ''); org = String(org || '');
   const has = w => w && title.indexOf(w) >= 0;
@@ -579,6 +580,8 @@ function bids_(me) {
   const opened = {}; getSetting_('opened', []).forEach(n => opened[n] = 1);
   const isOpen = b => !!opened[String(b.no || '').split('-')[0]];
   return rows_('공고').filter(b => str_(b.close) >= (b.kind === 'R&D공고' ? fromRnd : from) || (b.kind !== 'R&D공고' && (stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여')) && !isOpen(b)))
+    // 빼는 단어가 제목에 있으면 담당·관심(별)·'참여'가 아닌 한 뺀다 ('불참'·'보류'를 눌렀다고 다시 보이지 않게)
+    .filter(b => !excluded_(b.title, kw) || b.owner || stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여'))
     .filter(b => b.owner || b.kind === 'R&D공고' || relevant_(b.title, b.org + ' ' + b.demand, kw) || stars.some(touched(b.id)) || votes.some(touched(b.id)) || cms.some(touched(b.id)))
     .map(b => {
     const v = {}; let my = '';
