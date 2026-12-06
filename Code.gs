@@ -39,9 +39,10 @@ const SHEETS = {
   소식: ['id', 'at', 'type', 'bidId', 'userId', 'who', 'text'],
   건의: ['id', 'at', 'userId', 'who', 'text', 'status', 'reply', 'repliedAt'],
   접속: ['at', 'name', 'action', 'device', 'via', 'fail'],
+  낙찰: ['no', 'name', 'org', 'win', 'amt', 'rate', 'n', 'd'],   // 나라장터 용역 낙찰 중 우리 분야만 (전차 사업자 찾기용)
 };
 /* 공공데이터 주소 — 공공데이터포털에서 활용 신청한 서비스의 "요청주소"가 다르면 스크립트 속성에서 바꿀 수 있게 했다 */
-const SCHEMA = '4';   // 시트 칸이 늘면 올린다 → 다음 요청 때 머리줄을 저절로 맞춘다
+const SCHEMA = '5';   // 시트 칸이 늘면 올린다 → 다음 요청 때 머리줄을 저절로 맞춘다
 const ENDPOINT = {
   BID: 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServcPPSSrch',          // 나라장터 입찰공고(용역)
   PRE: 'https://apis.data.go.kr/1230000/ao/HrcspSsstndrdInfoService/getPublicPrcureThngInfoServcPPSSrch',  // 나라장터 사전규격(용역)
@@ -817,7 +818,9 @@ function collectBids() {
   // 수집 시작 전에 올라온 공고 채우기(지난 45일) — 몇 번의 실행에 나눠서
   if (!getSetting_('backfillAt', '')) { try { n += backfill_(key, kw, t0, have, old); } catch (e) { console.warn('지난 공고 채우기', e); } }
   // 연차 사업 이력: 새 공고가 있거나 6시간이 지났으면 아카이브에서 다시 맞춘다 (시간이 남을 때만)
-  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('g2bOk', false) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
+  // 나라장터 낙찰정보를 하루씩 모아 둔다(이 API는 한 번에 7일 미만만 받아 준다) — 어제까지 + 15개월 전까지 조금씩 거슬러
+  let nb = 0; if (Date.now() - t0 < 3.5 * 6e4) try { nb = syncScsbid_(key, kw, t0); } catch (e) { console.warn('낙찰 모으기', e); }
+  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || nb || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
   // 앱 불러오기 점검 (느리거나 오류면 관리자에게 메일)
   // 앱 불러오기 점검은 따로 30분마다 돈다(healthWatch). 수집이 시트에 쓰는 동안 재면 실제보다 훨씬 느리게 나와서 분리했다
   try { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'healthWatch')) ScriptApp.newTrigger('healthWatch').timeBased().everyMinutes(30).create(); } catch (e) { console.warn('점검 예약', e); }
@@ -1027,26 +1030,7 @@ function syncHistory() {
       mem: consOf(r.no, r.win), bidRate: ranked[0] && ranked[0].rate ? (n => isFinite(n) ? (Math.round((n <= 1.5 ? n * 100 : n) * 100) / 100).toFixed(2) + '%' : String(ranked[0].rate))(parseFloat(String(ranked[0].rate))) : '', n: o.length || null, ru: ranked.slice(1, 3).map(x => x.n), alfRank: (o.find(x => x.alf) || {}).rank || null };
   };
 
-  const prevG2b = getSetting_('prevG2b3', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
-  // 낙찰정보 API가 살아 있는지 넓은 단어로 한 번 확인해 기록 (0건이 '없어서'인지 '못 받아서'인지 구분)
-  // 낙찰정보 API가 받아 주는 조건을 찾는다(기간·조회구분·이름 유무를 바꿔 가며) — 결과는 기록에 남기고, 통하는 조건이 없으면 공고별 찾기는 쉰다
-  let g2bOk = false;
-  if (key2) {
-    const D = h => new Date(Date.now() - h * 36e5);
-    [['1', 24, '해양'], ['1', 24 * 7, '해양'], ['2', 24, '해양'], ['2', 24 * 7, '해양'], ['1', 24, ''], ['3', 0, '']].forEach(([dv, hrs, nm]) => {
-      try { const q = { serviceKey: key2, type: 'json', numOfRows: 5, pageNo: 1, inqryDiv: dv };
-        if (hrs) { q.inqryBgnDt = ymdhm_(D(hrs)); q.inqryEndDt = ymdhm_(new Date()); }
-        if (nm) q.bidNtceNm = nm;
-        if (dv === '3') q.bidNtceNo = 'R26BK01777014';
-        const r = UrlFetchApp.fetch(ENDPOINT.SCSBID + '?' + Object.keys(q).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(q[k])).join('&'), { muteHttpExceptions: true });
-        const t = r.getContentText(), m = t.match(/"totalCount"\s*:\s*(\d+)/), e = t.match(/"resultMsg"\s*:\s*"([^"]*)"/);
-        g2bLog.push(`점검 div${dv} ${hrs}h ${nm || '이름없음'}: ` + (m ? 'OK ' + m[1] + '건' : 'HTTP ' + r.getResponseCode() + ' ' + (e ? e[1] : t.replace(/\s+/g, ' ').slice(0, 120))));
-        if (m && dv === '1' && hrs === 24 * 7 && nm) g2bOk = true;
-      } catch (e) { g2bLog.push('점검 오류: ' + String(e.message || e).slice(0, 100)); }
-    });
-  }
-  if (!g2bOk) g2bLeft = 0;
-  setSetting_('g2bOk', g2bOk);   // 통할 때까지는 매시 수집 때마다 다시 점검
+  const NB = rows_('낙찰');   // 아카이브에 없는 공고의 전차 사업자는 모아 둔 낙찰정보에서 이름으로 찾는다
   const ss = ss_(), sh = ss.getSheetByName('공고'), H = SHEETS['공고'], col = H.indexOf('hist') + 1;
   const B = rows_('공고'), from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), TZ, 'yyyy-MM-dd');
   const vals = sh.getRange(2, col, Math.max(1, B.length), 1).getValues();
@@ -1078,20 +1062,16 @@ function syncHistory() {
           alfEver: prev.some(x => x.alf), same: prev.length > 1 && prev.every(x => x.win && x.win === last.win) });
       }
     }
-    // 아카이브에 없으면 나라장터 낙찰정보에서 이름이 비슷한 지난 공고를 찾는다 (공고마다 한 번 찾고 기억, 한 번에 최대 G2B_MAX건)
+    // 아카이브에 없으면 모아 둔 나라장터 낙찰정보에서 이름이 비슷한 지난 공고를 찾는다
     if (!h && b.kind !== 'R&D공고') {
-      let p = prevG2b[b.id];
-      if (p === undefined && g2bLeft > 0 && key2) { g2bLeft--; p = prevFromG2b_(b, key2, g2bLog); if (p !== null) prevG2b[b.id] = p; }   // 오류(null)면 다음에 다시
-      if (p && p.length) { const prev = p.map(r => Object.assign({}, r, { mem: r.mem || consOf(r.no, r.win) }));
-        h = JSON.stringify({ rows: prev, change: null, avgRate: null, alfEver: prev.some(x => x.alf), same: prev.length > 1 && prev.every(x => x.win === prev[0].win), est: 'g2b' }); }
+      const p = prevLocal_(b, NB);
+      if (p.length) { const prev = p.map(r => Object.assign({}, r, { mem: consOf(r.no, r.win) }));
+        h = JSON.stringify({ rows: prev, change: null, avgRate: null, alfEver: prev.some(x => x.alf), same: false, est: 'g2b' }); }
     }
     vals[i] = [h.length > 45000 ? '' : h];
   });
   if (B.length) { rowsDirty_('공고'); sh.getRange(2, col, B.length, 1).setValues(vals); rcDrop_('공고'); }
   setSetting_('consortium', cons);
-  // 지금 목록에 있는 공고 것만 기억해 둔다
-  const keepIds = {}; B.forEach(b => keepIds[b.id] = 1); Object.keys(prevG2b).forEach(k => { if (!keepIds[k]) delete prevG2b[k]; });
-  setSetting_('prevG2b3', prevG2b); setSetting_('prevG2bLog', g2bLog.slice(-14));
 
   // 곧 나올 연차 사업: 계보의 '다음 공고 예상'이 이번 달~두 달 뒤인 사업 중 우리 분야이거나 올포랜드가 수행했던 것
   const kw = kw_(), ym = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), ym2 = Utilities.formatDate(new Date(Date.now() + 62 * 864e5), TZ, 'yyyy-MM');
@@ -1116,40 +1096,50 @@ function syncHistory() {
 function yearOf_(t) { const m = String(t).match(/(?:20)?(\d{2})\s*년|[’'`](\d{2})(?!\d)/); return m ? Number(m[1] || m[2]) : 0; }
 function bigram_(s) { const a = []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a; }
 /* ── 전차 사업자(나라장터 낙찰정보) ──
-   공고명에서 연도·차수·괄호를 뺀 이름으로, 공고일 기준 14~9개월 전에 올라온 용역 낙찰 건을 찾는다.
-   이름이 70% 이상 비슷하고 낙찰업체가 있는 가장 최근 건(같은 수요기관 우선). 못 찾으면 [] (다시 찾지 않음), 오류면 null(다음에 다시) */
-const G2B_MAX = 12;
-function prevFromG2b_(b, key, log) {
-  const posted = str_(b.posted) || today_(), base = new Date(posted + 'T00:00:00+09:00');
-  const nm = String(b.title || '').replace(/(19|20)\d{2}\s*(년도|년)?/g, ' ').replace(/[`'’‘]\s*\d{2}/g, ' ').replace(/제?\s*\d+\s*차\s*(년도)?/g, ' ')
-    .replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/[^0-9A-Za-z가-힣 ]/g, ' ').replace(/(^|\s)(년도|년|도|[A-Za-z])(?=\s)/g, ' ').replace(/\s+/g, ' ').trim();
-  if (nm.length < 4) return [];
-  const mon = k => { const d = new Date(base); d.setMonth(d.getMonth() - k); return d; };
-  const no0 = String(b.no || '').split('-')[0], dem = orgCore_(b.demand || b.org);
-  let found = [], tried = [];
-  // 이름은 길면 안 걸린다(지난해 이름이 조금만 달라도 0건) → 전체 이름, 앞 세 낱말, 앞 두 낱말 순으로 줄여 가며 묻는다
-  const W = nm.split(' ').filter(w => w.length >= 2 && !/^(및|등|위한|용역|사업)$/.test(w));
-  const qs = [nm, W.slice(0, 3).join(' '), W.slice(0, 2).join(' ')].filter((q, i, a) => q.length >= 4 && a.indexOf(q) === i);
-  try {
-    const ask = (q, from, to) => { const j = fetchJson_(ENDPOINT.SCSBID, { serviceKey: key, type: 'json', numOfRows: 100, pageNo: 1, inqryDiv: '1',
-      inqryBgnDt: ymdhm_(from), inqryEndDt: ymdhm_(to), bidNtceNm: q }); const bd = (j.response || j).body || {}; tried.push(q + '=' + (bd.totalCount != null ? bd.totalCount : '?')); return items_(j); };
-    for (const q of qs) {
-      // 한 번에 다섯 달(공고일 14~9개월 전). 기간이 길다고 거절되면 한 달씩 나눠 묻는다
-      let L = [];
-      try { L = ask(q, mon(14), mon(9)); }
-      catch (e) { tried.push('기간 나눔(' + String(e.message || e).slice(0, 60) + ')'); for (let k = 14; k > 9; k--) L = L.concat(ask(q, mon(k), mon(k - 1))); }
-      found = found.concat(L);
-      if (L.some(x => x.bidwinnrNm && similar_(b.title, x.bidNtceNm) >= .6)) break;
+   낙찰정보 API(getScsbidListSttusServcPPSSrch)는 조회 기간이 7일 이상이면 '입력범위값 초과'로 거절한다 → 이름으로 몇 달을 한 번에 찾을 수 없다.
+   그래서 개찰일 기준 하루치 용역 낙찰을 통째로 받아 우리 분야(relevant_)만 '낙찰' 시트에 쌓고, 공고마다 시트에서 이름으로 찾는다.
+   한 번 수집에 앞으로(어제까지) 먼저, 남는 시간에 15개월 전까지 하루씩 거슬러 채운다. 진행은 설정 'scsbid' {fwd, back} */
+function syncScsbid_(key, kw, t0) {
+  const st = getSetting_('scsbid', {}), day = d => Utilities.formatDate(d, TZ, 'yyyy-MM-dd'), D = s => new Date(s + 'T00:00:00+09:00');
+  const yest = day(new Date(Date.now() - 864e5)), oldest = day(new Date(Date.now() - 460 * 864e5));
+  if (!st.fwd) { st.fwd = day(new Date(Date.now() - 2 * 864e5)); st.back = st.fwd; }
+  const have = {}; rows_('낙찰').forEach(r => have[r.no] = 1);
+  const out = [], log = [];
+  const pull = ds => {   // ds 하루치(개찰일 00:00~23:59)
+    let page = 1, tot = 0, kept = 0;
+    for (; page <= 20; page++) {
+      const j = fetchJson_(ENDPOINT.SCSBID, { serviceKey: key, type: 'json', numOfRows: 999, pageNo: page, inqryDiv: '2',
+        inqryBgnDt: ds.replace(/-/g, '') + '0000', inqryEndDt: ds.replace(/-/g, '') + '2359' });
+      const L = items_(j), body = (j.response || j).body || {}; tot = Number(body.totalCount) || L.length;
+      L.forEach(x => { const no = String(x.bidNtceNo || '').trim(), nm = String(x.bidNtceNm || ''), org = String(x.dminsttNm || x.ntceInsttNm || '');
+        if (!no || have[no] || !x.bidwinnrNm || !relevant_(nm, org, kw)) return;
+        have[no] = 1; kept++;
+        const r = parseFloat(String(x.sucsfbidRate || ''));
+        out.push([no, nm, org, coName_(x.bidwinnrNm), n_(x.sucsfbidAmt), isFinite(r) ? (r <= 1.5 ? r * 100 : r).toFixed(2) : '', n_(x.prtcptCnum) || '', String(x.rlOpengDt || '').slice(0, 10) || ds]); });
+      if (page * 999 >= tot) break;
     }
-  } catch (e) { log.push(b.id + ' 오류: ' + String(e.message || e).slice(0, 120) + ' · ' + tried.join(' / ')); return null; }
-  const rows = found.filter(x => x.bidwinnrNm && String(x.bidNtceNo || '') !== no0 && similar_(b.title, x.bidNtceNm) >= .6)
-    .map(x => { const d = String(x.rlOpengDt || x.bidNtceDt || '').slice(0, 10), r = parseFloat(String(x.sucsfbidRate || ''));
-      return { y: d.slice(0, 4), d, t: String(x.bidNtceNm), no: String(x.bidNtceNo || ''), budget: 0, win: coName_(x.bidwinnrNm), amt: n_(x.sucsfbidAmt), rate: null,
-        alf: /올포랜드/.test(String(x.bidwinnrNm)), bidRate: isFinite(r) ? (r <= 1.5 ? r * 100 : r).toFixed(2) + '%' : '', n: n_(x.prtcptCnum) || null, ru: [], g2b: 1,
-        sameOrg: !!dem && String(x.dminsttNm || '').indexOf(dem) >= 0 }; })
-    .sort((a, c) => (c.sameOrg - a.sameOrg) || c.d.localeCompare(a.d));
-  log.push(b.id + ' ' + tried.join(' / ') + ' → 맞는 것 ' + rows.length + '건');
-  return rows.slice(0, 1).map(r => { delete r.sameOrg; return r; });
+    log.push(ds + ' ' + tot + '→' + kept);
+  };
+  const left = () => Date.now() - t0 < 3.6 * 6e4 && log.length < 40;
+  try {
+    while (st.fwd < yest && left()) { const d = day(new Date(D(st.fwd).getTime() + 864e5)); pull(d); st.fwd = d; }
+    while (st.back > oldest && left()) { const d = day(new Date(D(st.back).getTime() - 864e5)); pull(d); st.back = d; }
+  } catch (e) { log.push('오류 ' + String(e.message || e).slice(0, 120)); }
+  if (out.length) { rowsDirty_('낙찰'); const sh = sh_('낙찰'); sh.getRange(sh.getLastRow() + 1, 1, out.length, SHEETS['낙찰'].length).setValues(out.map(r => r.map(safe_))); rcDrop_('낙찰'); }
+  st.at = now_(); st.log = log.slice(-12); st.n = (st.n || 0) + out.length;
+  setSetting_('scsbid', st);
+  return out.length;
+}
+/* 모아 둔 낙찰에서 이 공고의 지난 건: 공고일 15개월 전~2개월 전 개찰, 이름 유사도 0.6 이상, 같은 수요기관 우선, 가장 최근 1건 */
+function prevLocal_(b, NB) {
+  const posted = str_(b.posted) || today_(), base = new Date(posted + 'T00:00:00+09:00');
+  const lo = Utilities.formatDate(new Date(base.getTime() - 460 * 864e5), TZ, 'yyyy-MM-dd'), hi = Utilities.formatDate(new Date(base.getTime() - 60 * 864e5), TZ, 'yyyy-MM-dd');
+  const no0 = String(b.no || '').split('-')[0], dem = orgCore_(b.demand || b.org);
+  return NB.filter(r => r.d >= lo && r.d <= hi && String(r.no) !== no0 && similar_(b.title, r.name) >= .6)
+    .map(r => ({ r, same: !!dem && String(r.org).indexOf(dem) >= 0, sim: similar_(b.title, r.name) }))
+    .sort((a, c) => (c.same - a.same) || (c.sim - a.sim) || String(c.r.d).localeCompare(String(a.r.d))).slice(0, 1)
+    .map(({ r }) => ({ y: String(r.d).slice(0, 4), d: String(r.d), t: String(r.name), no: String(r.no), budget: 0, win: String(r.win), amt: n_(r.amt), rate: null,
+      alf: /올포랜드/.test(String(r.win)), bidRate: r.rate ? r.rate + '%' : '', n: n_(r.n) || null, ru: [], g2b: 1 }));
 }
 function similar_(a, b) {   // 글자 두 개씩 겹치는 비율 (0~1)
   a = normName_(a); b = normName_(b);
