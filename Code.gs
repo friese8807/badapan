@@ -698,6 +698,9 @@ function fetchJson_(url, params) {
   // 인증키 문제는 JSON이어도 OpenAPI_ServiceResponse.cmmMsgHeader 로 온다 (예: 활용신청 안 한 API → '등록되지 않은 서비스키')
   const g = j && j.OpenAPI_ServiceResponse && j.OpenAPI_ServiceResponse.cmmMsgHeader;
   if (g) throw new Error((g.returnAuthMsg || g.errMsg || '인증 오류') + (g.returnReasonCode ? ' (' + g.returnReasonCode + ')' : ''));
+  // 조달청 API는 입력 오류(기간 초과 등)를 {"nkoneps.com.response.ResponseError":{header:{resultCode,resultMsg}}} 로 준다 → 오류로 잡지 않으면 조용히 0건
+  const ne = j && Object.keys(j).find(k => /ResponseError/i.test(k));
+  if (ne) { const hh = (j[ne] && j[ne].header) || j[ne] || {}; throw new Error((hh.resultCode || '') + ' ' + (hh.resultMsg || JSON.stringify(j[ne]).slice(0, 100))); }
   if (h && h.resultCode && !/^0?0$|^0?3$/.test(String(h.resultCode))) throw new Error(h.resultCode + ' ' + (h.resultMsg || ''));
   return j;
 }
@@ -814,7 +817,7 @@ function collectBids() {
   // 수집 시작 전에 올라온 공고 채우기(지난 45일) — 몇 번의 실행에 나눠서
   if (!getSetting_('backfillAt', '')) { try { n += backfill_(key, kw, t0, have, old); } catch (e) { console.warn('지난 공고 채우기', e); } }
   // 연차 사업 이력: 새 공고가 있거나 6시간이 지났으면 아카이브에서 다시 맞춘다 (시간이 남을 때만)
-  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('prevG2b2', null) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
+  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('prevG2b3', null) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
   // 앱 불러오기 점검 (느리거나 오류면 관리자에게 메일)
   // 앱 불러오기 점검은 따로 30분마다 돈다(healthWatch). 수집이 시트에 쓰는 동안 재면 실제보다 훨씬 느리게 나와서 분리했다
   try { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'healthWatch')) ScriptApp.newTrigger('healthWatch').timeBased().everyMinutes(30).create(); } catch (e) { console.warn('점검 예약', e); }
@@ -1024,10 +1027,12 @@ function syncHistory() {
       mem: consOf(r.no, r.win), bidRate: ranked[0] && ranked[0].rate ? (n => isFinite(n) ? (Math.round((n <= 1.5 ? n * 100 : n) * 100) / 100).toFixed(2) + '%' : String(ranked[0].rate))(parseFloat(String(ranked[0].rate))) : '', n: o.length || null, ru: ranked.slice(1, 3).map(x => x.n), alfRank: (o.find(x => x.alf) || {}).rank || null };
   };
 
-  const prevG2b = getSetting_('prevG2b2', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
+  const prevG2b = getSetting_('prevG2b3', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
   // 낙찰정보 API가 살아 있는지 넓은 단어로 한 번 확인해 기록 (0건이 '없어서'인지 '못 받아서'인지 구분)
-  if (key2) try { const j = fetchJson_(ENDPOINT.SCSBID, { serviceKey: key2, type: 'json', numOfRows: 1, pageNo: 1, inqryDiv: '1',
-    inqryBgnDt: ymdhm_(new Date(Date.now() - 25 * 864e5)), inqryEndDt: ymdhm_(new Date()), bidNtceNm: '해양' }); g2bLog.push('점검: 최근 25일 \'해양\' 낙찰 ' + (((j.response || j).body || {}).totalCount)); }
+  // 응답 원문 앞부분도 남긴다(모양이 예상과 다르면 totalCount가 비어 보임)
+  if (key2) try { const q = { serviceKey: key2, type: 'json', numOfRows: 1, pageNo: 1, inqryDiv: '1', inqryBgnDt: ymdhm_(new Date(Date.now() - 25 * 864e5)), inqryEndDt: ymdhm_(new Date()), bidNtceNm: '해양' };
+    const r = UrlFetchApp.fetch(ENDPOINT.SCSBID + '?' + Object.keys(q).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(q[k])).join('&'), { muteHttpExceptions: true });
+    g2bLog.push('점검: HTTP ' + r.getResponseCode() + ' ' + r.getContentText().replace(/\s+/g, ' ').slice(0, 300)); }
   catch (e) { g2bLog.push('점검 오류: ' + String(e.message || e).slice(0, 150)); }
   const ss = ss_(), sh = ss.getSheetByName('공고'), H = SHEETS['공고'], col = H.indexOf('hist') + 1;
   const B = rows_('공고'), from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), TZ, 'yyyy-MM-dd');
@@ -1073,7 +1078,7 @@ function syncHistory() {
   setSetting_('consortium', cons);
   // 지금 목록에 있는 공고 것만 기억해 둔다
   const keepIds = {}; B.forEach(b => keepIds[b.id] = 1); Object.keys(prevG2b).forEach(k => { if (!keepIds[k]) delete prevG2b[k]; });
-  setSetting_('prevG2b2', prevG2b); setSetting_('prevG2bLog', g2bLog.slice(-14));
+  setSetting_('prevG2b3', prevG2b); setSetting_('prevG2bLog', g2bLog.slice(-14));
 
   // 곧 나올 연차 사업: 계보의 '다음 공고 예상'이 이번 달~두 달 뒤인 사업 중 우리 분야이거나 올포랜드가 수행했던 것
   const kw = kw_(), ym = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), ym2 = Utilities.formatDate(new Date(Date.now() + 62 * 864e5), TZ, 'yyyy-MM');
@@ -1104,7 +1109,7 @@ const G2B_MAX = 12;
 function prevFromG2b_(b, key, log) {
   const posted = str_(b.posted) || today_(), base = new Date(posted + 'T00:00:00+09:00');
   const nm = String(b.title || '').replace(/(19|20)\d{2}\s*(년도|년)?/g, ' ').replace(/[`'’‘]\s*\d{2}/g, ' ').replace(/제?\s*\d+\s*차\s*(년도)?/g, ' ')
-    .replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/[^0-9A-Za-z가-힣 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/[^0-9A-Za-z가-힣 ]/g, ' ').replace(/(^|\s)(년도|년|도|[A-Za-z])(?=\s)/g, ' ').replace(/\s+/g, ' ').trim();
   if (nm.length < 4) return [];
   const mon = k => { const d = new Date(base); d.setMonth(d.getMonth() - k); return d; };
   const no0 = String(b.no || '').split('-')[0], dem = orgCore_(b.demand || b.org);
