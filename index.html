@@ -1001,6 +1001,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .mpin.nolab em,.mpin.noval b,.mpin.hid{display:none}
 .mpin i[data-more]::before{content:attr(data-more);position:absolute;top:-11px;right:-13px;background:#0b2233;color:#fff;font:800 10px/1 sans-serif;padding:2px 4px;border-radius:7px;border:1.5px solid #fff}
 .wfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.psep{display:flex;align-items:center;gap:8px;margin:22px 2px 10px;color:var(--muted);font-size:13px;font-weight:800}.psep::before,.psep::after{content:'';flex:1;height:1px;background:var(--line,rgba(0,0,0,.12))}.psep b{font-weight:800}
+.ppast .pc{opacity:.72}
 .wleg{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:3px;white-space:nowrap;flex:none;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.2);border-radius:8px;padding:3px 7px;font-size:10.5px;font-weight:700;color:var(--ink);pointer-events:none}
 .wleg *{flex:none}.wleg i{width:14px;height:5px;border-radius:3px}.wleg em{font-style:normal;color:var(--muted);margin-right:2px}
 @media (prefers-reduced-motion:reduce){.mpin[data-sid] i::after{animation:none}}
@@ -2311,14 +2313,22 @@ function declutter(root) {
    지도 핀의 화면 위치를 그대로 쓰므로 카카오·기본 지도 모두 같은 코드. 움직임 줄이기 설정이면 그리지 않는다 ══ */
 const DARK = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const WIND_C = v => v < 4 ? '#2f7fd0' : v < 7 ? '#14a39a' : v < 10 ? '#d9a21b' : v < 14 ? '#e3672b' : '#d23a4c';
+/* 바람 입자 모양 — 속도는 풍속에 비례(약한 바람은 거의 멈춘 듯, 센 바람은 또렷이 빠르게), 입자는 적게·가늘게 */
+const WIND_STYLES = {
+  a: { den: 700, lw: 1.5, halo: 1.4, alpha: 1, fade: .08, life: 70, sp0: .15, spK: .09 },   // 가는 선
+  b: { den: 1000, lw: 2.2, halo: 1.4, alpha: 1, fade: .2, life: 50, sp0: .2, spK: .11 },    // 짧은 바늘
+  c: { den: 480, lw: 1.3, halo: 0, alpha: .6, fade: .06, life: 80, sp0: .15, spK: .09 },    // 은은한 결
+  old: { den: 420, lw: 2.4, halo: 1.6, alpha: 1, fade: .07, life: 100, sp0: .9, spK: .22 },
+};
+const WIND_STYLE = () => WIND_STYLES[window.__DV] || WIND_STYLES.a;
 function windFx(el, getSites) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let cv = el.querySelector('canvas.wfx'); if (cv) return;
   cv = document.createElement('canvas'); cv.className = 'wfx'; el.append(cv);
-  const ctx = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  const ctx = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), WS = WIND_STYLE();
   let W = 0, H = 0, F = [], parts = [], frame = 0, last = 0;
   const size = () => { const r = el.getBoundingClientRect(); if (r.width === W && r.height === H) return; W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    parts = Array.from({ length: Math.round(W * H / 420) }, () => ({ x: Math.random() * W, y: Math.random() * H, a: Math.random() * 80 })); };
+    parts = Array.from({ length: Math.round(W * H / WS.den) }, () => ({ x: Math.random() * W, y: Math.random() * H, a: Math.random() * WS.life })); };
   const field = () => { const b = el.getBoundingClientRect(), S2 = getSites(); F = [];
     el.querySelectorAll('.mpin[data-sid]').forEach(p => { const s = S2[p.dataset.sid]; if (!s || s.dir == null || s.wind == null) return; const r = p.querySelector('i').getBoundingClientRect(), a = s.dir * Math.PI / 180;
       F.push({ x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top, u: -Math.sin(a), v: Math.cos(a), w: s.wind }); }); };
@@ -2328,14 +2338,14 @@ function windFx(el, getSites) {
     requestAnimationFrame(loop);
     if (document.hidden || ts - last < 30) return; last = ts;
     if (frame++ % 15 === 0) { size(); field(); }
-    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${WS.fade})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
     if (!F.length) return;
     // 흰 테두리를 먼저 모두 그리고 그 위에 진한 색 — 밝은 지도·위성 사진 어디서나 보이고, 끝을 자르듯 그려 꼬리가 구슬처럼 끊기지 않게
-    ctx.lineCap = 'butt'; const seg = parts.map(p => { const [u, v, w] = at(p.x, p.y), sp = .9 + w * .22; return [p, p.x + u * sp, p.y + v * sp, w]; });
-    ctx.strokeStyle = DARK() ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.8)'; ctx.lineWidth = 4; ctx.beginPath(); for (const [p, nx, ny] of seg) { ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); } ctx.stroke();
-    ctx.lineWidth = 2.4; for (const [p, nx, ny, w] of seg) { ctx.strokeStyle = WIND_C(w); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke(); }
+    ctx.lineCap = 'butt'; const seg = parts.map(p => { const [u, v, w] = at(p.x, p.y), sp = WS.sp0 + w * WS.spK; return [p, p.x + u * sp, p.y + v * sp, w]; });
+    if (WS.halo) { ctx.strokeStyle = DARK() ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.7)'; ctx.lineWidth = WS.lw + WS.halo; ctx.beginPath(); for (const [p, nx, ny] of seg) { ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); } ctx.stroke(); }
+    ctx.globalAlpha = WS.alpha; ctx.lineWidth = WS.lw; for (const [p, nx, ny, w] of seg) { ctx.strokeStyle = WIND_C(w); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke(); } ctx.globalAlpha = 1;
     for (const [p, nx, ny] of seg) {
-      p.x = nx; p.y = ny; if (--p.a < 0 || nx < 0 || ny < 0 || nx > W || ny > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.a = 40 + Math.random() * 60; }
+      p.x = nx; p.y = ny; if (--p.a < 0 || nx < 0 || ny < 0 || nx > W || ny > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.a = WS.life * (.5 + Math.random() * .5); }
     }
     // 핀 이름표 위는 비워서 글자가 가려지지 않게
     const b = el.getBoundingClientRect(); el.querySelectorAll('.mpin[data-sid] b, .mpin[data-sid] em, .mpin[data-sid] i').forEach(x => { const r = x.getBoundingClientRect(); if (r.width) ctx.clearRect(r.left - b.left - 3, r.top - b.top - 3, r.width + 6, r.height + 6); });
@@ -3083,13 +3093,14 @@ const TEAMS = ['해양SI 1팀', '해양SI 2팀', '해양조사팀', '스마트�
 const PROJ_F = [['all', '전체'], ...TEAMS.map(t => [t, t.replace('스마트해양연구소', '연구소')]), ['soon', '준공 30일 내'], ['issue', '이슈 있음'], ['late', '공정 지연']];
 const pLate = p => p.actual != null && p.plan != null && p.plan - p.actual >= 3;
 const pIssue = p => !!(p.issue && p.issue.replace(/[\s\-○·]/g, ''));
-/* 준공일이 지났고 이슈가 없는 사업은 목록·숫자에서 뺀다 (이슈가 남아 있으면 계속 보인다) */
-const projLive = () => (S.data.projects || []).filter(p => !(pD(p) < 0 && !pIssue(p)));
+/* 준공일이 지난 사업은 진행 숫자에서 빼고, 목록에서는 맨 아래 '준공 지난 사업' 묶음으로 따로 보여 준다 */
+const pPast = p => pD(p) != null && pD(p) < 0;
+const projLive = () => (S.data.projects || []).filter(p => !pPast(p));
 const pD = p => { if (!p.end) return null; const d = dday(String(p.end)); return isNaN(d) ? null : d; };
 function projCount(f) { const s = S.projF; S.projF = f; const n = projList().length; S.projF = s; return n; }
 function projList() {
   const f = S.projF || 'all';
-  let L = projLive();
+  let L = [...(S.data.projects || [])];
   if (TEAMS.includes(f)) L = L.filter(p => p.team === f);
   if (f === 'soon') L = L.filter(p => pD(p) != null && pD(p) >= 0 && pD(p) <= 30);
   if (f === 'issue') L = L.filter(pIssue);
@@ -3121,7 +3132,8 @@ function projView() {
       <div><span>우리 몫 계약액</span><b>${wonS(our) || '-'}</b><em>계약정보 기준</em></div>
       <div><span>준공 30일 내</span><b>${soon}건</b><em>이슈 ${P.filter(pIssue).length} · 지연 ${P.filter(pLate).length}</em></div></div>
     <div style="margin-top:8px">${chipBar(PROJ_F.map(([k, t]) => [k, t, projCount(k)]), f, 'data-projf')}</div>
-    <div class="bcl" style="margin-top:10px">${L.map(projCard).join('') || '<div class="ak-empty">조건에 맞는 사업이 없어요</div>'}</div>
+    <div class="bcl" style="margin-top:10px">${L.filter(p => !pPast(p)).map(projCard).join('') || '<div class="ak-empty">조건에 맞는 진행 사업이 없어요</div>'}</div>
+    ${(Lp => Lp.length ? `<div class="psep"><span>준공 지난 사업</span><b>${Lp.length}건</b></div><div class="bcl ppast">${Lp.sort((a, b) => pD(b) - pD(a)).map(projCard).join('')}</div>` : '')(L.filter(pPast))}
     <p class="note">나라장터 계약정보(아카이브 '올포랜드 수행실적')와 그룹웨어 '해양사업본부' 주간보고를 사업명으로 짝지어 자동으로 보여 줘요. 입력할 것은 없어요. ${S.data.projAt ? '마지막 정리 ' + esc(ago(S.data.projAt)) : ''}</p>`;
 }
 /* 사업 상세: 보고서 스타일 (머리띠 + 원형 공정률 + 표 + 문단) */
