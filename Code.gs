@@ -814,7 +814,7 @@ function collectBids() {
   // 수집 시작 전에 올라온 공고 채우기(지난 45일) — 몇 번의 실행에 나눠서
   if (!getSetting_('backfillAt', '')) { try { n += backfill_(key, kw, t0, have, old); } catch (e) { console.warn('지난 공고 채우기', e); } }
   // 연차 사업 이력: 새 공고가 있거나 6시간이 지났으면 아카이브에서 다시 맞춘다 (시간이 남을 때만)
-  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('prevG2b', null) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
+  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('prevG2b2', null) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
   // 앱 불러오기 점검 (느리거나 오류면 관리자에게 메일)
   // 앱 불러오기 점검은 따로 30분마다 돈다(healthWatch). 수집이 시트에 쓰는 동안 재면 실제보다 훨씬 느리게 나와서 분리했다
   try { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'healthWatch')) ScriptApp.newTrigger('healthWatch').timeBased().everyMinutes(30).create(); } catch (e) { console.warn('점검 예약', e); }
@@ -1024,7 +1024,11 @@ function syncHistory() {
       mem: consOf(r.no, r.win), bidRate: ranked[0] && ranked[0].rate ? (n => isFinite(n) ? (Math.round((n <= 1.5 ? n * 100 : n) * 100) / 100).toFixed(2) + '%' : String(ranked[0].rate))(parseFloat(String(ranked[0].rate))) : '', n: o.length || null, ru: ranked.slice(1, 3).map(x => x.n), alfRank: (o.find(x => x.alf) || {}).rank || null };
   };
 
-  const prevG2b = getSetting_('prevG2b', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
+  const prevG2b = getSetting_('prevG2b2', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
+  // 낙찰정보 API가 살아 있는지 넓은 단어로 한 번 확인해 기록 (0건이 '없어서'인지 '못 받아서'인지 구분)
+  if (key2) try { const j = fetchJson_(ENDPOINT.SCSBID, { serviceKey: key2, type: 'json', numOfRows: 1, pageNo: 1, inqryDiv: '1',
+    inqryBgnDt: ymdhm_(new Date(Date.now() - 25 * 864e5)), inqryEndDt: ymdhm_(new Date()), bidNtceNm: '해양' }); g2bLog.push('점검: 최근 25일 \'해양\' 낙찰 ' + (((j.response || j).body || {}).totalCount)); }
+  catch (e) { g2bLog.push('점검 오류: ' + String(e.message || e).slice(0, 150)); }
   const ss = ss_(), sh = ss.getSheetByName('공고'), H = SHEETS['공고'], col = H.indexOf('hist') + 1;
   const B = rows_('공고'), from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), TZ, 'yyyy-MM-dd');
   const vals = sh.getRange(2, col, Math.max(1, B.length), 1).getValues();
@@ -1069,7 +1073,7 @@ function syncHistory() {
   setSetting_('consortium', cons);
   // 지금 목록에 있는 공고 것만 기억해 둔다
   const keepIds = {}; B.forEach(b => keepIds[b.id] = 1); Object.keys(prevG2b).forEach(k => { if (!keepIds[k]) delete prevG2b[k]; });
-  setSetting_('prevG2b', prevG2b); setSetting_('prevG2bLog', g2bLog.slice(-10));
+  setSetting_('prevG2b2', prevG2b); setSetting_('prevG2bLog', g2bLog.slice(-14));
 
   // 곧 나올 연차 사업: 계보의 '다음 공고 예상'이 이번 달~두 달 뒤인 사업 중 우리 분야이거나 올포랜드가 수행했던 것
   const kw = kw_(), ym = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), ym2 = Utilities.formatDate(new Date(Date.now() + 62 * 864e5), TZ, 'yyyy-MM');
@@ -1104,21 +1108,29 @@ function prevFromG2b_(b, key, log) {
   if (nm.length < 4) return [];
   const mon = k => { const d = new Date(base); d.setMonth(d.getMonth() - k); return d; };
   const no0 = String(b.no || '').split('-')[0], dem = orgCore_(b.demand || b.org);
-  let found = [];
+  let found = [], tried = [];
+  // 이름은 길면 안 걸린다(지난해 이름이 조금만 달라도 0건) → 전체 이름, 앞 세 낱말, 앞 두 낱말 순으로 줄여 가며 묻는다
+  const W = nm.split(' ').filter(w => w.length >= 2 && !/^(및|등|위한|용역|사업)$/.test(w));
+  const qs = [nm, W.slice(0, 3).join(' '), W.slice(0, 2).join(' ')].filter((q, i, a) => q.length >= 4 && a.indexOf(q) === i);
   try {
-    // 한 번에 다섯 달(공고일 14~9개월 전). 기간이 길다고 거절되면 한 달씩 나눠 묻는다
-    const ask = (from, to) => items_(fetchJson_(ENDPOINT.SCSBID, { serviceKey: key, type: 'json', numOfRows: 50, pageNo: 1, inqryDiv: '1',
-      inqryBgnDt: ymdhm_(from), inqryEndDt: ymdhm_(to), bidNtceNm: nm }));
-    try { found = ask(mon(14), mon(9)); }
-    catch (e) { log.push(b.id + ' 기간 나눔: ' + String(e.message || e).slice(0, 80)); for (let k = 14; k > 9; k--) found = found.concat(ask(mon(k), mon(k - 1))); }
-  } catch (e) { log.push(b.id + ' 오류: ' + String(e.message || e).slice(0, 120)); return null; }
-  const rows = found.filter(x => x.bidwinnrNm && String(x.bidNtceNo || '') !== no0 && similar_(b.title, x.bidNtceNm) >= .7)
+    const ask = (q, from, to) => { const j = fetchJson_(ENDPOINT.SCSBID, { serviceKey: key, type: 'json', numOfRows: 100, pageNo: 1, inqryDiv: '1',
+      inqryBgnDt: ymdhm_(from), inqryEndDt: ymdhm_(to), bidNtceNm: q }); const bd = (j.response || j).body || {}; tried.push(q + '=' + (bd.totalCount != null ? bd.totalCount : '?')); return items_(j); };
+    for (const q of qs) {
+      // 한 번에 다섯 달(공고일 14~9개월 전). 기간이 길다고 거절되면 한 달씩 나눠 묻는다
+      let L = [];
+      try { L = ask(q, mon(14), mon(9)); }
+      catch (e) { tried.push('기간 나눔(' + String(e.message || e).slice(0, 60) + ')'); for (let k = 14; k > 9; k--) L = L.concat(ask(q, mon(k), mon(k - 1))); }
+      found = found.concat(L);
+      if (L.some(x => x.bidwinnrNm && similar_(b.title, x.bidNtceNm) >= .6)) break;
+    }
+  } catch (e) { log.push(b.id + ' 오류: ' + String(e.message || e).slice(0, 120) + ' · ' + tried.join(' / ')); return null; }
+  const rows = found.filter(x => x.bidwinnrNm && String(x.bidNtceNo || '') !== no0 && similar_(b.title, x.bidNtceNm) >= .6)
     .map(x => { const d = String(x.rlOpengDt || x.bidNtceDt || '').slice(0, 10), r = parseFloat(String(x.sucsfbidRate || ''));
       return { y: d.slice(0, 4), d, t: String(x.bidNtceNm), no: String(x.bidNtceNo || ''), budget: 0, win: coName_(x.bidwinnrNm), amt: n_(x.sucsfbidAmt), rate: null,
         alf: /올포랜드/.test(String(x.bidwinnrNm)), bidRate: isFinite(r) ? (r <= 1.5 ? r * 100 : r).toFixed(2) + '%' : '', n: n_(x.prtcptCnum) || null, ru: [], g2b: 1,
         sameOrg: !!dem && String(x.dminsttNm || '').indexOf(dem) >= 0 }; })
     .sort((a, c) => (c.sameOrg - a.sameOrg) || c.d.localeCompare(a.d));
-  log.push(b.id + ' 찾음 ' + found.length + '건 → 맞는 것 ' + rows.length + '건');
+  log.push(b.id + ' ' + tried.join(' / ') + ' → 맞는 것 ' + rows.length + '건');
   return rows.slice(0, 1).map(r => { delete r.sameOrg; return r; });
 }
 function similar_(a, b) {   // 글자 두 개씩 겹치는 비율 (0~1)
