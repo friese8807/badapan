@@ -1121,14 +1121,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .sbg dl{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;margin:0;font-size:12px}.sbg dt{color:var(--muted);font-weight:600}.sbg dd{margin:0;font-weight:800;color:var(--ink);text-align:right}.sbg .rain{color:#2f6fc0}
 @media (prefers-reduced-motion:no-preference){.cmp g{transition:transform .4s}}
 /* 공고 묶음 */
-.bdot{position:absolute;left:-9px;top:-9px;min-width:18px;height:18px;border-radius:9px;background:var(--ci-blue);color:#fff;border:2px solid #fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);padding:0 3px}
-.bdot.org{background:#fff;color:var(--ci-blue);border:2px dashed var(--ci-blue)}
-.bgrp{position:absolute;left:-15px;top:-15px;display:flex;align-items:center;gap:4px;white-space:nowrap}
-.bgrp b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ci-blue);color:#fff;border:3px solid #fff;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-.bgrp.hot b{background:var(--stop)}.bgrp.mid b{background:#d38b00}
-.bgrp.org b{background:#fff;color:var(--ci-blue);border:2px dashed var(--ci-blue)}
-.bgrp span{font-size:11px;font-weight:800;color:#0b2233;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
-.bgrp.on b{outline:3px solid var(--ci-green);outline-offset:1px}
 /* 사업 핀 */
 .ppin{position:absolute;left:-8px;top:-8px;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .ppin i{width:16px;height:16px;border-radius:4px;transform:rotate(45deg);background:var(--ci-blue);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -1897,7 +1889,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796574461';
+const BUILD = '1796575060';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -1911,7 +1903,7 @@ const S = {
   demo: !API_URL || /^#demo\b/.test(location.hash),
   auth: LS.get('auth', null),           // { token, name } — 비밀번호는 저장하지 않아요
   data: null, lastOk: null,
-  bidF: LS.get('bidF', 'all'), bidQ: '', bidSort: LS.get('bidSort', 'close'), bidOrg: '', speed: LS.get('speed', 1), soonSort: LS.get('soonSort', 'close'), bidMap: LS.get('bidMap', false), bidAt: '', tIdx: 0, projF: LS.get('projF', 'all'),
+  bidF: LS.get('bidF', 'all'), bidQ: '', bidSort: LS.get('bidSort', 'close'), bidOrg: '', speed: LS.get('speed', 1), soonSort: LS.get('soonSort', 'close'), tIdx: 0, projF: LS.get('projF', 'all'),
 };
 if (!S.demo && S.auth) S.data = LS.get('data', null);
 const today = () => S.data?.today || AppKit.kstDate();
@@ -2032,17 +2024,6 @@ async function refresh() {
    공고 제목·수요기관에서 지명을 찾아 대략 위치를 잡고, 현장 지점을 찍으면 가까운 조위관측소와 특보 해역을 추천한다. */
 const GAZ = (`인천항 37.46 126.60|인천 37.45 126.60|경인항 37.56 126.62|평택당진항 36.97 126.80|평택항 36.97 126.83|평택 36.97 126.83|대산항 37.00 126.35|대산 37.00 126.38|당진 36.98 126.70|가로림만 36.95 126.32|태안항 36.90 126.20|태안 36.75 126.30|안흥 36.67 126.13|천수만 36.55 126.42|보령항 36.33 126.51|보령 36.33 126.55|대천 36.33 126.51|서천 36.08 126.69|장항 36.01 126.69|금강하구 36.02 126.73|군산외항 35.97 126.53|군산항 35.98 126.62|군산 35.98 126.71|새만금 35.80 126.55|부안 35.73 126.73|격포 35.62 126.47|위도 35.62 126.30|고창 35.45 126.55|영광 35.38 126.42|법성포 35.36 126.44|함평만 35.05 126.45|함평 35.06 126.48|무안 34.99 126.40|임자도 35.08 126.10|증도 35.00 126.15|신안 34.83 126.10|목포항 34.78 126.38|목포 34.79 126.39|영산강하구 34.78 126.45|흑산도 34.68 125.43|홍도 34.68 125.20|가거도 34.06 125.12|상태도 34.43 125.28|진도 34.40 126.30|해남 34.55 126.55|완도항 34.31 126.76|완도 34.31 126.75|청산도 34.18 126.87|추자도 33.96 126.30|득량만 34.65 127.15|녹동항 34.52 127.14|고흥 34.50 127.30|보성 34.73 127.25|순천만 34.85 127.50|여수산단 34.85 127.68|여수항 34.74 127.75|여수 34.74 127.74|연도 34.43 127.80|거문도 34.03 127.31|광양만 34.90 127.75|광양항 34.90 127.70|광양 34.93 127.70|남해 34.80 127.90|삼천포 34.93 128.07|사천 34.93 128.07|통영 34.84 128.43|거제 34.88 128.62|진해만 35.05 128.60|마산항 35.20 128.57|마산 35.20 128.57|창원 35.18 128.62|진해 35.13 128.68|부산신항 35.07 128.80|가덕도 35.03 128.83|낙동강하구 35.08 128.93|부산항 35.10 129.04|부산 35.10 129.04|영도 35.08 129.06|기장 35.24 129.23|울산항 35.50 129.38|울산 35.50 129.38|경주 35.85 129.47|감포 35.80 129.50|영일만 36.05 129.45|포항항 36.03 129.40|포항 36.03 129.40|영덕 36.42 129.42|후포 36.68 129.46|울진 36.99 129.42|삼척 37.43 129.20|동해항 37.49 129.13|묵호 37.55 129.12|강릉 37.77 128.95|주문진 37.89 128.83|양양 38.07 128.67|속초 38.20 128.60|고성 38.38 128.47|강원 37.75 128.95|울릉도 37.48 130.90|울릉 37.48 130.90|독도 37.24 131.87|제주항 33.52 126.54|제주도 33.38 126.55|제주 33.50 126.53|서귀포 33.24 126.56|성산포 33.47 126.93|모슬포 33.21 126.25|한림 33.41 126.26|마라도 33.12 126.27|이어도 32.12 125.18|경기만 37.20 126.45|시화호 37.30 126.65|안산 37.29 126.62|시흥 37.38 126.73|화성 37.15 126.70|제부도 37.17 126.62|대부도 37.25 126.58|영흥도 37.25 126.47|덕적도 37.23 126.13|강화도 37.70 126.45|강화 37.70 126.45|연평도 37.67 125.70|백령도 37.96 124.68|아산만 36.95 126.85|서해안 36.00 126.30|서해 36.00 125.70|남해안 34.60 127.80|동해안 37.00 129.45|동해 37.52 129.12|충남 36.60 126.30|전북 35.70 126.60|전남 34.70 126.60|경남 34.90 128.40|경북 36.40 129.45|흑산도서부 34.68 125.30|가거도서부 34.06 125.00|태안서부 36.75 126.00|울릉도남부 37.40 130.88|울진동부 36.99 129.70|여수동부 34.74 127.90|제주도동부 33.45 126.85|제주서부 33.35 126.20|동해안EEZ 37.00 130.20|새만금호 35.80 126.60`)
   .split('|').map(s => { const [n, a, o] = s.split(' '); return { n, lat: +a, lon: +o }; }).sort((a, b) => b.n.length - a.n.length);
-/* 지명이 없을 때 쓰는 기관 소재지 (점선 표시) */
-const ORG_LOC = [['국립해양조사원', 35.08, 129.06], ['한국해양과학기술원', 35.08, 129.08], ['국립수산과학원', 35.19, 129.22], ['해양경찰청', 37.39, 126.64], ['해양수산부', 36.48, 127.26],
-  ['해양환경공단', 37.50, 127.10], ['해양수산과학기술진흥원', 37.50, 127.04], ['한국해양교통안전공단', 36.50, 127.26], ['한국어촌어항공단', 37.50, 127.03], ['국립해양생물자원관', 36.03, 126.72],
-  ['한국수산자원공단', 35.10, 129.04], ['선박해양플랜트연구소', 36.38, 127.36], ['해양수산인재개발원', 35.10, 129.04]];
-function locate(b) {
-  const txt = `${b.title} ${b.demand || ''} ${b.org || ''}`;
-  const g = GAZ.find(p => txt.includes(p.n));
-  if (g) return { lat: g.lat, lon: g.lon, name: g.n, exact: true };
-  const o = ORG_LOC.find(([n]) => txt.includes(n));
-  return o ? { lat: o[1], lon: o[2], name: o[0], exact: false } : null;
-}
 /* 국립해양조사원 조위관측소 (코드·이름·위치) — 지점을 찍으면 가장 가까운 곳을 추천 */
 const TIDE_ST = (`DT_0001 인천 37.451 126.592|DT_0002 평택 36.966 126.822|DT_0003 영광 35.426 126.420|DT_0004 제주 33.527 126.543|DT_0005 부산 35.096 129.035|DT_0006 묵호 37.550 129.116|DT_0007 목포 34.779 126.375|DT_0008 안산 37.192 126.647|DT_0010 서귀포 33.240 126.561|DT_0011 후포 36.677 129.453|DT_0012 속초 38.207 128.594|DT_0013 울릉도 37.491 130.913|DT_0014 통영 34.828 128.434|DT_0016 여수 34.747 127.766|DT_0017 대산 37.007 126.352|DT_0018 군산 35.976 126.563|DT_0020 울산 35.501 129.387|DT_0021 추자도 33.961 126.300|DT_0022 성산포 33.474 126.927|DT_0023 모슬포 33.214 126.251|DT_0024 장항 36.006 126.687|DT_0025 보령 36.406 126.486|DT_0026 고흥발포 34.481 127.342|DT_0027 완도 34.315 126.759|DT_0028 진도 34.377 126.308|DT_0029 거제도 34.801 128.699|DT_0031 거문도 34.028 127.308|DT_0032 강화대교 37.731 126.522|DT_0035 흑산도 34.684 125.435|DT_0037 어청도 36.117 125.985|DT_0043 영흥도 37.238 126.428|DT_0044 영종대교 37.545 126.584|DT_0049 광양 34.903 127.754|DT_0050 태안 36.913 126.238|DT_0051 서천마량 36.128 126.495|DT_0052 인천송도 37.338 126.586|DT_0056 부산항신항 35.077 128.768|DT_0061 삼천포 34.924 128.069|DT_0062 마산 35.197 128.576|DT_0063 가덕도 35.024 128.810|DT_0067 안흥 36.674 126.129|DT_0068 위도 35.618 126.301|DT_0091 포항 36.047 129.384|DT_0092 여호항 34.661 127.469|DT_0093 소무의도 37.373 126.440|DT_0094 서거차도 34.251 125.915`)
   .split('|').map(s => { const [c, n, a, o] = s.split(' '); return { c, n, lat: +a, lon: +o }; });
@@ -2358,11 +2339,6 @@ function windFx(el, getSites) {
 }
 const windLegend = () => `<div class="wleg"><span>바람</span>${[[2, '0'], [5, '4'], [8, '7'], [12, '10'], [15, '14']].map(([v, t]) => `<i style="background:${WIND_C(v)}"></i><em>${t}</em>`).join('')}<span style="margin-left:2px">m/s</span></div>`;
 
-function bidGroups(list) {
-  const G = {};
-  list.forEach(b => { const l = locate(b); if (!l) return; const g = G[l.name] = G[l.name] || { ...l, bids: [] }; g.bids.push(b); });
-  return Object.values(G);
-}
 function mountMaps(root) {
   MK.clear(root);
   root.querySelectorAll('[data-map]').forEach(el => {
@@ -2374,13 +2350,6 @@ function mountMaps(root) {
       seaMap = null; seaMarks = [];
       MK.make(el, { key: 'sea', pts, fit: 10 }, h => { seaMap = h; paintSea(); h.onIdle(() => declutter(el)); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.insertAdjacentHTML('beforeend', windLegend());
         windFx(el, () => { const o = {}; S.data.sites.forEach(s => o[s.id] = seaFacts(s, S.tIdx)); return o; }); });
-      return;
-    }
-    if (k === 'bids') {
-      const groups = bidGroups(bidList());
-      MK.make(el, { key: 'bids', pts: groups.map(g => [g.lat, g.lon]), fit: 9 }, h => groups.forEach(g => { const n = Math.min(...g.bids.map(b => dday(b.close)));
-        h.add(g.lat, g.lon, `<div class="bgrp ${g.exact ? '' : 'org'} ${S.bidAt === g.name ? 'on' : ''} ${ddCls(n)}"><b>${g.bids.length}</b><span>${esc(g.name)}</span></div>`,
-          { onClick: () => { S.bidAt = S.bidAt === g.name ? '' : g.name; rerender(); } }); }));
       return;
     }
     if (k === 'trips') {
@@ -2397,9 +2366,9 @@ function mountMaps(root) {
           } })));
       return;
     }
-    if (k === 'site1' || k === 'bid1') {
-      const html = k === 'site1' ? `<div class="mpin ${el.dataset.sig}"><i></i></div>` : '<div class="bdot"></div>';
-      MK.make(el, { center: one, zoom: k === 'bid1' ? 9 : 11, controls: false }, h => { if (one) h.add(one[0], one[1], html); });
+    if (k === 'site1') {
+      const html = `<div class="mpin ${el.dataset.sig}"><i></i></div>`;
+      MK.make(el, { center: one, zoom: 11, controls: false }, h => { if (one) h.add(one[0], one[1], html); });
       return;
     }
     if (k === 'pick') {
@@ -2737,13 +2706,6 @@ function bidBodyH() {
 }
 function bidBodyMain() {
   const L = bidList();
-  if (S.bidMap) {
-    const at = S.bidAt, inAt = at ? L.filter(b => locate(b)?.name === at) : L;
-    return `<div class="mapbox" data-map="bids" style="height:330px"></div>
-      <div class="legend"><span><i class="bid"></i>제목·기관의 지명</span><span><i class="bid org"></i>지명 없음 · 기관 소재지</span></div>
-      ${at ? `<div class="sec"><h2>${esc(at)} · ${inAt.length}건</h2><button class="link" data-bid-at="">전체 보기</button></div>` : '<div class="sec"><h2>동그라미를 누르면 그 지역 공고만 보여요</h2></div>'}
-      ${bidCards(inAt)}`;
-  }
   // 본공고·KIMST R&D·사전규격 순서로 나눠서 보여 준다 (한 종류만 있으면 제목 없이)
   const K = [['입찰공고', '본공고', 'kb'], ['R&D공고', 'KIMST R&D', 'kr'], ['사전규격', '사전규격', 'kp']].map(([k, t, c]) => [t, c, L.filter(b => b.kind === k)]).filter(x => x[2].length);
   const body = A => S.bidSort === 'org' ? bidGrouped(A) : bidCards(A);
@@ -2755,11 +2717,10 @@ function bidBodyMain() {
   return K.map(([t, c, A]) => `<div class="ksec ${c}"><b>${t}</b><span>${A.length}건</span></div>${body(A)}`).join('') + pastH;
 }
 function bidsView() {
-  const f = S.bidF, onMap = S.bidMap;
-  return `<div class="row" style="gap:8px;align-items:stretch"><input class="search" id="bidQ" type="search" placeholder="공고명·기관·지난 수행사로 찾기" value="${esc(S.bidQ)}" autocomplete="off" style="margin:0">
-      <button class="seg1 ${onMap ? 'on' : ''}" data-bid-map aria-label="지도로 보기"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>${onMap ? '목록' : '지도'}</button></div>
+  const f = S.bidF;
+  return `<div class="row" style="gap:8px;align-items:stretch"><input class="search" id="bidQ" type="search" placeholder="공고명·기관·지난 수행사로 찾기" value="${esc(S.bidQ)}" autocomplete="off" style="margin:0"></div>
     ${chipBar(bidFs().map(([k, t]) => [k, t, bidCount(k)]).filter(([k, , n]) => n > 0 || k === f || k === 'all'), f, 'data-bidf')}
-    <div class="tools1">${S.bidMap || f === 'up' ? '' : segs('data-bidsort', S.bidSort, [['close', '마감순'], ['rel', '관련순'], ['org', '발주처별'], ['new', '최신순']])}
+    <div class="tools1">${f === 'up' ? '' : segs('data-bidsort', S.bidSort, [['close', '마감순'], ['rel', '관련순'], ['org', '발주처별'], ['new', '최신순']])}
       ${S.bidF === 'up' ? '</div>' : `      <select id="bidOrg" class="orgsel ${S.bidOrg ? 'on' : ''}" aria-label="발주처로 거르기"><option value="">발주처 전체</option>${orgOptions().map(([o, n]) => `<option value="${esc(o)}" ${S.bidOrg === o ? 'selected' : ''}>${esc(o)} (${n})</option>`).join('')}</select></div>`}
     <div id="bidBody">${bidBodyH()}</div>
     <p class="note">관심 단어 ${S.data.keywords?.length || 0}개로 나라장터 공고와 KIMST R&D 공고를 모아요. ${S.data.collectedAt ? '마지막 수집 ' + esc(ago(S.data.collectedAt)) : ''}${S.data.historyAt ? ' · 연차 이력 ' + esc(ago(S.data.historyAt)) : ''}</p>`;
@@ -2797,7 +2758,7 @@ const exHitShow = () => { const w = document.getElementById('exw')?.value.trim()
 const canEx = () => isAdmin() && !!S.data.admin?.keywords;
 function bidSheet(id) {
   const b = S.data.bids.find(x => x.id === id); if (!b) return;
-  const v = b.votes || {}, loc = locate(b);
+  const v = b.votes || {};
   sb.innerHTML = `
     <div class="row"><div class="grow"><div class="sub">${b.kind === '사전규격' ? '<span class="tag pre">사전규격</span>' : '<span class="tag">입찰공고</span>'}${esc(b.no || '')}</div>
       <h2 style="margin:4px 0 0;font-size:18px;line-height:1.35">${esc(b.title)}</h2></div>
@@ -2821,7 +2782,6 @@ function bidSheet(id) {
     <div class="btns">${['참여', '보류', '불참'].map(k => `<button class="vote ${b.myVote === k ? 'on' : ''} ${k === '참여' ? 'yes' : ''}" data-vote="${k}" data-id="${esc(b.id)}"><b>${v[k] || 0}</b>${k}</button>`).join('')}</div>
     ${b.joiners?.length ? `<div class="joinbanner">🙋 참여하기로 한 사람 ${b.joiners.length}명<div class="people">${b.joiners.map(n => `<span class="person">${esc(n)}</span>`).join('')}</div></div>` : '<div class="sub" style="margin-top:8px">아직 참여를 누른 사람이 없어요</div>'}
     ${histBlock(b)}
-    ${loc ? `<div class="sec"><h2>위치 · ${esc(loc.name)}</h2><span class="sub">${loc.exact ? '제목·기관의 지명 기준' : '기관 소재지 (대략)'}</span></div><div class="mapbox" data-map="bid1" data-lat="${loc.lat}" data-lon="${loc.lon}" style="height:170px"></div>` : ''}
     <div class="sec"><h2>의견 ${b.comments?.length || ''}</h2></div>
     <div>${(b.comments || []).map(c => `<div class="cm">${c.mine || isAdmin() ? `<button data-cdel="${esc(c.id)}" data-id="${esc(b.id)}">지우기</button>` : ''}<span class="who">${esc(c.who)}</span><span class="when">${esc(ago(c.at))}</span><div>${esc(c.text)}</div></div>`).join('') || '<div class="note">아직 의견이 없어요</div>'}</div>
     <div class="field" style="margin-top:10px"><textarea id="cmt" rows="2" maxlength="500" placeholder="한 줄 의견 (본부 구성원만 볼 수 있어요)"></textarea></div>
@@ -3839,7 +3799,7 @@ document.addEventListener('click', async e => {
     if (q('#refresh')) { S.loud = true; return refresh().finally(() => { S.loud = false; }); }
     if ((el = q('#bell'))) return S.data && newsSheet();
     if ((el = q('[data-tile]'))) { const k = el.dataset.tile;
-      if (k === 'new' || k === 'soon') { S.bidF = k; S.bidMap = false; LS.set('bidF', k); return tabs.go('bids'); }
+      if (k === 'new' || k === 'soon') { S.bidF = k; LS.set('bidF', k); return tabs.go('bids'); }
       if (k === 'sea') return tabs.go('sea'); if (k === 'away') { S.absWk = 0; S.absDay = ''; return absenceSheet(); } }
     if ((el = q('[data-bidgo]'))) { S.bidF = el.dataset.bidgo; LS.set('bidF', S.bidF); return tabs.go('bids'); }
     if ((el = q('[data-absence]'))) { S.absWk = 0; S.absDay = ''; return absenceSheet(); }
@@ -3863,8 +3823,6 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-fb-save]'))) { const id = el.dataset.fbSave, st = document.querySelector(`[data-fbst="${id}"]`).value, rp = document.querySelector(`[data-fbrep="${id}"]`).value;
       const L = await api('feedbackSet', { id, status: st, reply: rp }); if (S.data.admin) S.data.admin.feedbackNew = L.filter(f => f.status === '접수').length; adminSheet('feedback'); return AppKit.toast('저장했어요'); }
     if ((el = q('[data-email-save]'))) { const v = document.getElementById('myMail').value.trim(); const r = await api('setEmail', { email: v }); S.data.me.email = r.email; if (!r.email) { S.data.me.digest = false; S.data.me.notify = false; } rerender(); return AppKit.toast(r.email ? '메일 주소를 저장했어요. 이제 알림을 켤 수 있어요' : '메일 주소를 지웠어요'); }
-    if ((el = q('[data-bid-map]'))) { S.bidMap = !S.bidMap; S.bidAt = ''; LS.set('bidMap', S.bidMap); return rerender(); }
-    if ((el = q('[data-bid-at]'))) { S.bidAt = el.dataset.bidAt; return rerender(); }
     if ((el = q('[data-ics]'))) return saveIcs(S.data.bids.find(b => b.id === el.dataset.ics));
     if ((el = q('[data-share]'))) return shareBid(S.data.bids.find(b => b.id === el.dataset.share));
     if ((el = q('[data-copy]'))) { await AppKit.copy(el.dataset.copy); return AppKit.toast('좌표를 복사했어요'); }
