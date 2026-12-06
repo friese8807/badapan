@@ -1728,8 +1728,10 @@ const AppKit = (() => {
       onNext: () => { const i = ids.indexOf(cur); if (i < ids.length - 1) go(ids[i + 1], 1); },
       onPrev: () => { const i = ids.indexOf(cur); if (i > 0) go(ids[i - 1], -1); },
     });
+    /* 같은 탭을 다시 그릴 때(자료 갱신·의견 저장·필터) 보던 위치를 지킨다 */
+    function redraw() { const y = view.scrollTop; render(cur); view.scrollTop = y; }
     go(cur, 0);
-    return { go, get current() { return cur; } };
+    return { go, redraw, get current() { return cur; } };
   }
 
   /* ── 4. 바텀시트 ── 손잡이(.ak-grab)를 끌어내리거나 바깥을 누르면 닫힌다 */
@@ -1891,7 +1893,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796572294';
+const BUILD = '1796572946';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2012,7 +2014,7 @@ async function refresh() {
     if (d.loadErr?.length) AppKit.toast('일부를 불러오지 못했어요 · ' + d.loadErr[0]);
     document.getElementById('dot').className = 'ak-dot live';
     document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신';
-    if (!sheet.isOpen && !AppKit.editing()) tabs.go(tabs.current, 0);
+    if (!sheet.isOpen && !AppKit.editing()) tabs.redraw();
     announceNews();
   } catch (e) {
     document.getElementById('dot').className = 'ak-dot off';
@@ -3493,7 +3495,7 @@ const tabs = AppKit.tabs({
     try { sc.innerHTML = VIEWS[id](); mountMaps(sc); paintBell(); }
     catch (e) { console.error(e); sc.innerHTML = `<div class="ak-empty">이 화면을 그리지 못했어요<br><small>${esc(e.message)}</small><br><button type="button" data-act="retry">다시 시도</button></div>`; } },
 });
-const rerender = () => tabs.go(tabs.current, 0);
+const rerender = () => tabs.redraw();
 tabsReady = true;
 /* ══ 개찰 — 개찰알림 앱의 '알림'(받은 개찰결과)과 경쟁사 전적을 한 탭에 (개찰알림 앱 없이 여기서 다 보게, 2026-12)
    자료는 개찰알림 서버가 '결과' 탭에 쌓은 것을 올포오션 서버가 읽어 줌(openings). 감시 등록은 개찰알림 서버가 올포오션의 참여·관심·담당 공고를 저절로 가져간다 ══ */
