@@ -817,7 +817,7 @@ function collectBids() {
   // 수집 시작 전에 올라온 공고 채우기(지난 45일) — 몇 번의 실행에 나눠서
   if (!getSetting_('backfillAt', '')) { try { n += backfill_(key, kw, t0, have, old); } catch (e) { console.warn('지난 공고 채우기', e); } }
   // 연차 사업 이력: 새 공고가 있거나 6시간이 지났으면 아카이브에서 다시 맞춘다 (시간이 남을 때만)
-  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('prevG2b3', null) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
+  if (Date.now() - t0 < 4.5 * 6e4) try { if (n || !getSetting_('g2bOk', false) || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
   // 앱 불러오기 점검 (느리거나 오류면 관리자에게 메일)
   // 앱 불러오기 점검은 따로 30분마다 돈다(healthWatch). 수집이 시트에 쓰는 동안 재면 실제보다 훨씬 느리게 나와서 분리했다
   try { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'healthWatch')) ScriptApp.newTrigger('healthWatch').timeBased().everyMinutes(30).create(); } catch (e) { console.warn('점검 예약', e); }
@@ -1029,11 +1029,24 @@ function syncHistory() {
 
   const prevG2b = getSetting_('prevG2b3', {}), g2bLog = [], key2 = prop_('DATA_GO_KR_KEY'); let g2bLeft = G2B_MAX;
   // 낙찰정보 API가 살아 있는지 넓은 단어로 한 번 확인해 기록 (0건이 '없어서'인지 '못 받아서'인지 구분)
-  // 응답 원문 앞부분도 남긴다(모양이 예상과 다르면 totalCount가 비어 보임)
-  if (key2) try { const q = { serviceKey: key2, type: 'json', numOfRows: 1, pageNo: 1, inqryDiv: '1', inqryBgnDt: ymdhm_(new Date(Date.now() - 25 * 864e5)), inqryEndDt: ymdhm_(new Date()), bidNtceNm: '해양' };
-    const r = UrlFetchApp.fetch(ENDPOINT.SCSBID + '?' + Object.keys(q).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(q[k])).join('&'), { muteHttpExceptions: true });
-    g2bLog.push('점검: HTTP ' + r.getResponseCode() + ' ' + r.getContentText().replace(/\s+/g, ' ').slice(0, 300)); }
-  catch (e) { g2bLog.push('점검 오류: ' + String(e.message || e).slice(0, 150)); }
+  // 낙찰정보 API가 받아 주는 조건을 찾는다(기간·조회구분·이름 유무를 바꿔 가며) — 결과는 기록에 남기고, 통하는 조건이 없으면 공고별 찾기는 쉰다
+  let g2bOk = false;
+  if (key2) {
+    const D = h => new Date(Date.now() - h * 36e5);
+    [['1', 24, '해양'], ['1', 24 * 7, '해양'], ['2', 24, '해양'], ['2', 24 * 7, '해양'], ['1', 24, ''], ['3', 0, '']].forEach(([dv, hrs, nm]) => {
+      try { const q = { serviceKey: key2, type: 'json', numOfRows: 5, pageNo: 1, inqryDiv: dv };
+        if (hrs) { q.inqryBgnDt = ymdhm_(D(hrs)); q.inqryEndDt = ymdhm_(new Date()); }
+        if (nm) q.bidNtceNm = nm;
+        if (dv === '3') q.bidNtceNo = 'R26BK01777014';
+        const r = UrlFetchApp.fetch(ENDPOINT.SCSBID + '?' + Object.keys(q).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(q[k])).join('&'), { muteHttpExceptions: true });
+        const t = r.getContentText(), m = t.match(/"totalCount"\s*:\s*(\d+)/), e = t.match(/"resultMsg"\s*:\s*"([^"]*)"/);
+        g2bLog.push(`점검 div${dv} ${hrs}h ${nm || '이름없음'}: ` + (m ? 'OK ' + m[1] + '건' : 'HTTP ' + r.getResponseCode() + ' ' + (e ? e[1] : t.replace(/\s+/g, ' ').slice(0, 120))));
+        if (m && dv === '1' && hrs === 24 * 7 && nm) g2bOk = true;
+      } catch (e) { g2bLog.push('점검 오류: ' + String(e.message || e).slice(0, 100)); }
+    });
+  }
+  if (!g2bOk) g2bLeft = 0;
+  setSetting_('g2bOk', g2bOk);   // 통할 때까지는 매시 수집 때마다 다시 점검
   const ss = ss_(), sh = ss.getSheetByName('공고'), H = SHEETS['공고'], col = H.indexOf('hist') + 1;
   const B = rows_('공고'), from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), TZ, 'yyyy-MM-dd');
   const vals = sh.getRange(2, col, Math.max(1, B.length), 1).getValues();
