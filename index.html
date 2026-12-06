@@ -1241,7 +1241,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .agrid thead th.now b,.agrid thead th.now span{color:var(--bc-title)}
 /* 박스: 고른 날(없으면 오늘) 세로 한 줄을 파란 테두리로, 날을 고르면 나머지 요일 칸은 흐리게 */
 .agrid thead th.box{background:var(--bc-title);border-radius:10px 10px 0 0;opacity:1}.agrid thead th.box b,.agrid thead th.box span{color:#fff}
-.agrid td.box{box-shadow:inset 3px 0 0 var(--bc-title),inset -3px 0 0 var(--bc-title)}.agrid tbody tr:last-child td.box{box-shadow:inset 3px 0 0 var(--bc-title),inset -3px 0 0 var(--bc-title),inset 0 -3px 0 var(--bc-title)}
+/* 오늘·고른 날 상자: 칸 색(연차·출장)에 가려지지 않게 테두리를 칸 위 층에 그린다 */
+.agrid td.box{position:relative}.agrid td.box::after{content:'';position:absolute;inset:0;border:solid var(--bc-title);border-width:0 3px;pointer-events:none;z-index:1}.agrid tbody tr:last-child td.box::after{border-bottom-width:3px;border-radius:0 0 6px 6px}
+@media (prefers-color-scheme:dark){.agrid thead th.box b,.agrid thead th.box span{color:#08243a}}
 .agrid.pick .off{opacity:.3}.agrid th,.agrid td{transition:opacity .2s}
 .agrid thead th.past{opacity:.5}
 .agrid tbody th{text-align:left;font-weight:500;padding:0 4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:36px}
@@ -1260,8 +1262,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .ac{height:100%;display:grid;place-items:center;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;position:relative}
 .ac.v{background:var(--p-go);color:var(--p-go-ink)}
 .ac.t{background:var(--p-blue);color:var(--p-blue-ink)}
-.ac.p{background:linear-gradient(90deg,transparent var(--l),var(--p-go) var(--l),var(--p-go) calc(var(--l) + var(--w)),transparent 0);color:var(--ink)}
-.ac.p span{position:relative;font-weight:600;font-size:11.5px}
+/* 시간 단위 휴가: 칸은 연한 초록, 글자는 연차와 같은 색, 아래 얇은 막대가 하루(8~19시) 중 그 시간 위치 */
+.ac.p{background:color-mix(in srgb,var(--p-go) 55%,transparent);color:var(--p-go-ink)}
+.ac.p span{position:relative;font-weight:700;font-size:11.5px}
+.ac.p::after{content:'';position:absolute;left:7px;right:7px;bottom:5px;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent var(--l),var(--p-go-ink) var(--l),var(--p-go-ink) calc(var(--l) + var(--w)),transparent 0),color-mix(in srgb,var(--p-go-ink) 18%,transparent)}
 .alg{display:flex;gap:12px;font-size:11.5px;color:var(--muted);margin-top:8px}
 .tpn{position:absolute;left:-8px;top:-8px;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .tpop{position:absolute;left:0;bottom:22px;transform:translateX(-50%);width:max-content;max-width:250px;background:#13202e;color:#fff;border-radius:12px;padding:10px 13px;box-shadow:0 6px 18px rgba(0,0,0,.4);font-size:12.5px;line-height:1.45;white-space:normal;cursor:pointer}
@@ -1887,7 +1891,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796571624';
+const BUILD = '1796572294';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
