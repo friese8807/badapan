@@ -6,7 +6,7 @@
    AppKit.spin(el, promise)        새로고침 아이콘 돌리기 (배경 새로고침용)
    AppKit.toast(msg)               짧은 알림
    AppKit.swipe(el, {onNext,onPrev})  좌우 스와이프 (탭·날짜 넘기기)
-   AppKit.tabs({...})              탭바 + 스와이프 + 넘김 애니메이션
+   AppKit.tabs({...})              탭바 + 스와이프 + 넘김 애니메이션 (.go(id) 탭 이동·맨 위로 / .redraw() 같은 탭 다시 그리기·위치 유지)
    AppKit.sheet(el)                바텀시트 열기/닫기 + 끌어내려 닫기
    AppKit.autoUpdate(build)        version.txt 가 바뀌면 새 버전으로 다시 열기
    AppKit.env()                    진단 문구 (버전·홈 화면 앱 여부·화면 크기)
@@ -133,8 +133,10 @@ const AppKit = (() => {
       onNext: () => { const i = ids.indexOf(cur); if (i < ids.length - 1) go(ids[i + 1], 1); },
       onPrev: () => { const i = ids.indexOf(cur); if (i > 0) go(ids[i - 1], -1); },
     });
+    /* 같은 탭을 다시 그릴 때(자동 새로고침·저장 뒤·필터)는 redraw — go()는 맨 위로 올리므로 탭을 옮길 때만 쓴다 */
+    function redraw() { const y = view.scrollTop; render(cur); view.scrollTop = y; }
     go(cur, 0);
-    return { go, get current() { return cur; } };
+    return { go, redraw, get current() { return cur; } };
   }
 
   /* ── 4. 바텀시트 ── 손잡이(.ak-grab)를 끌어내리거나 바깥을 누르면 닫힌다 */

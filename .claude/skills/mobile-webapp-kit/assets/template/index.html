@@ -80,7 +80,7 @@ async function refresh() {
     if (!seq.is(mine)) return;
     S.data = d; S.lastOk = new Date(); LS.set('data', d);
     document.getElementById('dot').className = 'ak-dot live'; document.getElementById('st').textContent = AppKit.hhmm(S.lastOk) + ' 갱신';
-    if (!sheet.isOpen && !AppKit.editing()) tabs.go(tabs.current, 0);
+    if (!sheet.isOpen && !AppKit.editing()) tabs.redraw();
   } catch (e) {
     document.getElementById('dot').className = 'ak-dot off';
     document.getElementById('st').textContent = S.lastOk ? AppKit.hhmm(S.lastOk) + ' 이후 연결 안 됨' : '연결 안 됨';
