@@ -1085,6 +1085,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .rvx .rr .tug{margin-top:7px}
 .rvx table.bd tr[data-rvco]{cursor:pointer}
 .rvx .bcl>*{min-width:0}.rvx .tug,.rvx .tug .last{min-width:0;overflow:hidden}
+.rvx .oc{background:var(--solid);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-width:0}
+.rvx .oc .tags{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.rvx .oc .tm{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.rvx .oc h3{margin:7px 0 2px;font-size:15px;line-height:1.38;color:var(--title);word-break:keep-all;overflow-wrap:anywhere}
+.rvx .oc .org{font-size:12.5px;color:var(--muted)}
+.rvx .ksum{font-size:12.5px;color:var(--muted);margin:2px 2px 10px}.rvx .ksum b{color:var(--ink)}
+.rvx .kgo{display:block;width:100%;margin-top:12px}
 .rvx .tag.t-mine{background:var(--mine);color:var(--mine-ink)}.rvx .tag.t-dash{background:none;border:1px dashed var(--line);color:var(--muted)}
 .rvx .ak-empty{text-align:center;color:var(--muted);padding:30px 10px}.rvx .card{background:var(--solid);border:1px solid var(--line);border-radius:16px;padding:14px}.rvx .card h2{margin:0 0 4px;font-size:15px}
 
@@ -1555,7 +1561,7 @@ html[data-pal="A"]{--accent:#4f93c9;--bg:#f3f8fc;--soft:#e4eff8;--chip:#e9f2fa;-
 <nav class="ak-tabs" aria-label="메뉴">
   <button type="button" data-tab="today"><svg class="ak-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>오늘</button>
   <button type="button" data-tab="bids"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>입찰</button>
-  <button type="button" data-tab="rival"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>경쟁사</button>
+  <button type="button" data-tab="rival"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>개찰</button>
   <button type="button" data-tab="sea"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M2 8c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 20c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2"/></svg>현장</button>
   <button type="button" data-tab="proj"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M4 21V4M4 4h12l-2 4 2 4H4"/></svg>사업</button>
   <button type="button" data-tab="more"><svg class="ak-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>더보기</button>
@@ -1879,7 +1885,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796519426';
+const BUILD = '1796569361';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -3468,7 +3474,7 @@ addEventListener('pageshow', () => document.documentElement.classList.remove('hi
 /* ══ 탭·시트·클릭 ══ */
 const sheet = AppKit.sheet('#sheet');
 const sb = document.getElementById('sb');
-const VIEWS = { today: todayView, bids: bidsView, rival: () => `<div class="rvx">${renderRival()}</div>`, sea: seaView, proj: projView, more: moreView };
+const VIEWS = { today: todayView, bids: bidsView, rival: () => `<div class="rvx">${kaeView()}</div>`, sea: seaView, proj: projView, more: moreView };
 let tabsReady = false;   // 탭을 만드는 순간(아래 경쟁사 코드 등이 아직 준비 전)에는 그리지 않는다 — 마지막 탭이 '경쟁사'면 첫 화면에서 멈추던 문제
 const tabs = AppKit.tabs({
   ids: ['today', 'bids', 'rival', 'sea', 'proj', 'more'], remember: 'badapan.tab',
@@ -3479,6 +3485,81 @@ const tabs = AppKit.tabs({
 });
 const rerender = () => tabs.go(tabs.current, 0);
 tabsReady = true;
+/* ══ 개찰 — 개찰알림 앱의 '알림'(받은 개찰결과)과 경쟁사 전적을 한 탭에 (개찰알림 앱 없이 여기서 다 보게, 2026-12)
+   자료는 개찰알림 서버가 '결과' 탭에 쌓은 것을 올포오션 서버가 읽어 줌(openings). 감시 등록은 개찰알림 서버가 올포오션의 참여·관심·담당 공고를 저절로 가져간다 ══ */
+const KA = { at: 0, busy: false, err: '' };
+S.ka = S.demo ? null : LS.get('ka', null);
+const KA_F = [['all', '전체'], ['mine', '우리 참여'], ['watch', '감시 공고'], ['rival', '동종업체']];
+const kaOf = r => r.mine ? 'mine' : r.via === '감시 공고' ? 'watch' : 'rival';
+function kaeView() {
+  const seg = S.kseg || (S.kseg = LS.get('kseg', 'res'));
+  return segs('data-kseg', seg, [['res', '개찰 결과'], ['rival', '경쟁사 전적']]) + (seg === 'rival' ? renderRival() : renderOpenings());
+}
+async function loadOpenings(force) {
+  if (KA.busy || (!force && S.ka && Date.now() - KA.at < 3 * 60e3)) return;
+  KA.busy = true;
+  try {
+    const d = S.demo ? demoOpenings() : await api('openings');
+    S.ka = d; KA.at = Date.now(); KA.err = ''; if (!S.demo) LS.set('ka', d);
+    if (tabs.current === 'rival' && S.kseg !== 'rival' && !sheet.isOpen && !AppKit.editing()) setTimeout(rerender);
+  } catch (e) { KA.err = e.message || '불러오지 못했어요'; if (tabs.current === 'rival') setTimeout(rerender); }
+  finally { KA.busy = false; }
+}
+const kaStCls = st => /완료/.test(st) ? 't-blue' : /유찰/.test(st) ? 't-stop' : /재입찰/.test(st) ? 't-warn' : 't-dash';
+const kaMd = dt => { const m = String(dt || '').match(/(\d{4})-?(\d\d)-?(\d\d)\s*(\d\d):?(\d\d)?/); return m ? `${+m[2]}/${+m[3]} ${m[4]}:${m[5] || '00'}` : ''; };
+function kaCard(r) {
+  const won = r.mine && r.mine.rank === 1;
+  return `<div class="oc" data-kae="${esc(r.key)}"><div class="tags"><span class="tag ${kaStCls(r.status)}">${esc(r.status)}</span>${won ? '<span class="tag t-go">우리 1순위</span>' : ''}<span class="tag t-dash">${esc(r.via || '')}</span><span class="tm">${kaMd(r.opengDt || r.at)}</span></div>
+    <h3>${rvNm(r.name)}</h3><div class="org">${esc(r.demand || r.org)}${r.price ? ' · ' + rvWon(r.price) : ''}</div>
+    <div class="grid3"><div><small>${r.top || r.status !== '유찰' ? '1순위' : '결과'}</small><b>${r.top ? esc(rvShort(r.top.name)) : /유찰/.test(r.status) ? '유찰' : '-'}</b></div>
+      <div><small>투찰률</small><b class="num">${r.top ? rvPct(r.top.rate) : '-'}</b></div>
+      ${r.mine ? `<div class="mine"><small>${r.mine.cons ? '우리 컨소시엄' : '우리 순위'}</small><b class="num">${r.mine.rank || '-'}위</b></div>`
+        : (r.rivals || []).length ? `<div class="rival"><small>동종 ${esc(rvShort(r.rivals[0].name))}</small><b class="num">${r.rivals[0].rank || '-'}위${r.rivals.length > 1 ? ' 외 ' + (r.rivals.length - 1) : ''}</b></div>`
+        : `<div><small>참가업체</small><b class="num">${r.prtcpt || 0}개</b></div>`}</div></div>`;
+}
+function renderOpenings() {
+  if (!S.ka) { loadOpenings(); return KA.err ? `<div class="ak-empty">${esc(KA.err)}<br><button class="chip" data-kreload type="button">다시 시도</button></div>` : '<div class="ak-empty">개찰 결과를 불러오는 중…</div>'; }
+  loadOpenings();
+  const all = S.ka.items || [], f = S.kf || 'all', L = all.filter(r => f === 'all' || kaOf(r) === f);
+  const mine = all.filter(r => r.mine), won = mine.filter(r => r.mine.rank === 1);
+  if (!all.length) return '<div class="ak-empty">아직 받은 개찰결과가 없어요.<br>입찰 탭에서 공고에 참여·관심을 누르면 개찰결과가 올라오는 대로 여기에 떠요.</div>';
+  return `<div class="ksum">최근 <b>${all.length}건</b> · 우리 참여 <b>${mine.length}</b> · 우리 1순위 <b>${won.length}</b>${S.ka.at ? ' · ' + esc(String(S.ka.at).slice(5).replace('-', '/')) + ' 확인' : ''}</div>
+    <div class="chips" style="margin:0 0 10px">${KA_F.map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-kf="${k}" type="button">${t} ${k === 'all' ? all.length : all.filter(r => kaOf(r) === k).length}</button>`).join('')}</div>
+    ${L.map(kaCard).join('') || '<div class="ak-empty">이 조건의 개찰결과가 없어요</div>'}
+    <p class="note">개찰알림이 몇 분마다 나라장터 개찰결과를 확인해요. 우리 회사·동종업체가 참여했거나, 올포오션에서 참여·관심·담당인 공고의 결과가 와요.</p>`;
+}
+function kaOpen(key) {
+  const r = (S.ka?.items || []).find(x => x.key === key); if (!r) return;
+  const b = (S.data?.bids || []).find(x => x.no === r.no);
+  sb.innerHTML = `<div class="rvx"><div class="dt"><div class="tags" style="display:flex;gap:5px"><span class="tag ${kaStCls(r.status)}">${esc(r.status)}</span>${r.mine ? `<span class="tag ${r.mine.rank === 1 ? 't-go' : 't-mine'}">우리 ${r.mine.rank || '-'}위${r.mine.cons ? ' (컨소시엄)' : ''}</span>` : ''}<span class="tag t-dash">${esc(r.via || '')}</span></div>
+    <h2>${rvNm(r.name)}</h2><div class="org">${esc(r.org)}${r.demand && r.demand !== r.org ? ' · ' + esc(r.demand) : ''}</div>
+    <dl class="facts"><dt>공고번호</dt><dd>${esc(r.no)}-${esc(r.ord || '000')}</dd><dt>개찰일시</dt><dd>${esc(kaMd(r.opengDt) || '-')}</dd>${r.price ? `<dt>추정가격</dt><dd>${rvWon(r.price)}</dd>` : ''}<dt>참가업체</dt><dd>${r.prtcpt || r.bidders.length}개</dd>
+      ${r.top ? `<dt>1순위</dt><dd>${esc(rvShort(r.top.name))} ${rvPct(r.top.rate)}</dd>` : ''}</dl>
+    ${r.bidders.length ? `<table class="bd"><tr><th>순위</th><th>업체</th><th class="r">투찰금액</th><th class="r">투찰률</th></tr>
+      ${r.bidders.map(p => `<tr class="${p.mine ? 'mine' : p.rival ? 'rival' : ''}"><td>${p.rank || '-'}</td><td class="nm">${esc(p.name)}</td><td class="r num">${rvWon(p.amount)}</td><td class="r num">${rvPct(p.rate)}</td></tr>`).join('')}</table>
+      ${r.prtcpt > r.bidders.length ? `<p class="note">상위 업체와 우리·동종업체만 보여요 (전체 ${r.prtcpt}개사)</p>` : ''}` : '<p class="note">참가업체 순위가 아직 없어요</p>'}
+    ${b ? `<button class="btn ghost kgo" data-bid="${esc(b.id)}" type="button">올포오션 공고 보기</button>` : ''}</div></div>`;
+  sb.scrollTop = 0; if (!sheet.isOpen) openSheet();
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  const sg = t.closest('[data-kseg]'); if (sg) { S.kseg = sg.dataset.kseg; LS.set('kseg', S.kseg); return rerender(); }
+  const kf = t.closest('[data-kf]'); if (kf) { S.kf = kf.dataset.kf; return rerender(); }
+  if (t.closest('[data-kreload]')) { KA.err = ''; return loadOpenings(true); }
+  const k = t.closest('[data-kae]'); if (k) return kaOpen(k.dataset.kae);
+});
+/* 예시 자료 (서버 openings 와 같은 모양) */
+function demoOpenings() {
+  const T = AppKit.kstDate(), D = n => AppKit.addDays(T, -n), B = (rank, name, rate, base, o = {}) => ({ rank, name, rate, amount: Math.round(base * rate / 100 / 1000) * 1000, mine: false, rival: false, ...o });
+  const mk = (i, name, org, st, via, base, list, top) => ({ key: 'R26BK0' + (1880000 + i) + '|000||', at: D(i % 6) + ' 1' + (i % 6) + ':05', no: 'R26BK0' + (1880000 + i), ord: '000', name, org: '조달청', demand: org,
+    opengDt: D(i % 6).replace(/-/g, '') + '1' + (i % 6) + '00', status: st, prtcpt: list.length, via, price: base, top: top === undefined ? (list[0] ? { name: list[0].name, rate: list[0].rate, amount: list[0].amount } : null) : top,
+    mine: list.filter(b => b.mine).map(b => ({ rank: b.rank, rate: b.rate, amount: b.amount, name: b.name }))[0] || null, rivals: list.filter(b => b.rival), bidders: list });
+  return { at: T + ' 09:12', items: [
+    mk(0, '2027년 해양예측체계 유지관리 용역', '국립해양조사원', '개찰완료', '감시 공고', 812000000, [B(1, '(주)올포랜드', 87.912, 812e6, { mine: true }), B(2, '(주)유에스티21', 88.104, 812e6, { rival: true }), B(3, '(주)한국해양기술', 88.411, 812e6)]),
+    mk(1, '연안 수산자원 조사 DB화 및 시스템 기능 개선', '한국수산자원공단', '개찰완료', '우리 회사 참여', 149809000, [B(1, '(주)지오스토리', 87.771, 149809000, { rival: true }), B(2, '(주)한국공간정보', 87.95, 149809000), B(3, '(주)올포랜드', 88.02, 149809000, { mine: true })]),
+    mk(2, '해양공간정보 표준 체계 고도화', '해양수산부', '개찰완료', '동종업체 참여', 530000000, [B(1, '(주)한국공간정보', 87.801, 53e7), B(2, '(주)해양정보기술', 87.99, 53e7, { rival: true })]),
+    mk(3, '마산항 정밀 수로측량 용역', '국립해양조사원', '유찰', '감시 공고', 260000000, [], null)] };
+}
 /* ══ 경쟁사 전적 — 개찰알림 앱의 '경쟁사' 화면을 그대로 옮김 (자료는 개찰알림 서버가 '공유' 탭에 써 둔 것을 올포오션 서버가 읽어 줌) ══ */
 const rvWon = n => { n = Number(n); if (!n) return '-'; if (n >= 1e8) return (n / 1e8).toFixed(n >= 1e10 ? 0 : 2).replace(/\.?0+$/, '') + '억'; if (n >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만'; return n.toLocaleString('ko-KR'); };
 const rvNm = t => esc(String(t || '').replace(/(\S)\(/g, '$1​('));

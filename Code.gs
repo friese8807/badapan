@@ -308,6 +308,7 @@ function auth_(token) {
 const ACTIONS = {
   load: { run: load_ },
   rivals: { run: () => rivals_() },
+  openings: { run: () => openings_() },
   logout: { run: me => { del_('세션', me.session._row); return {}; } },
   logoutAll: { run: me => { dropSessions_(me.user.id); return {}; } },
   sessionOut: { run: (me, r) => { const s = rows_('세션').find(x => x.id === r.id && x.userId === me.user.id); if (s) del_('세션', s._row); return sessions_(me); } },
@@ -1312,6 +1313,29 @@ function rivals_() {
   if (!sh || sh.getLastRow() < 1) return { bids: [], settings: { rivals: [], ours: [] }, empty: true };
   const d = JSON.parse(sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0]).join(''));
   rcPut_('g2b전적', d, C.get('rc:g2b전적:g') || '');
+  return d;
+}
+
+/* ══════════ 개찰 결과 (개찰알림 앱의 '알림' 목록을 읽기만) ══════════
+   개찰알림 서버가 몇 분마다 '개찰알림' 시트 '결과' 탭에 받은 개찰(감시 공고·우리 회사 참여·동종업체 참여)을 한 줄씩 쌓는다
+   (I열 읽음 Y/N/H(숨김), J열 json). 최근 80건, 숨긴 것은 뺀다. 직원 모두 볼 수 있다. 5분 캐시 */
+function openings_() {
+  const hit = rcGet_('g2b결과');
+  if (hit && Date.now() - hit.t < 5 * 60e3) return hit.d;
+  const sh = SpreadsheetApp.openById(G2B_BOOK).getSheetByName('결과'), n = sh ? sh.getLastRow() : 0, items = [];
+  if (n > 1) {
+    const from = Math.max(2, n - 199), v = sh.getRange(from, 9, n - from + 1, 2).getValues();
+    for (let i = v.length - 1; i >= 0 && items.length < 80; i--) {
+      if (v[i][0] === 'H') continue;
+      try {
+        const r = JSON.parse(v[i][1]), B = b => ({ rank: b.rank, name: b.name, amount: b.amount, rate: b.rate, mine: !!b.mine, rival: !!b.rival, cons: !!b.cons });
+        items.push({ key: r.key, at: r.at, no: r.no, ord: r.ord, name: r.name, org: r.org, demand: r.demand, opengDt: r.opengDt, status: r.status, prtcpt: r.prtcpt,
+          via: r.via, price: r.price, top: r.top, mine: r.mine, rivals: (r.rivals || []).slice(0, 5), bidders: (r.bidders || []).slice(0, 15).map(B) });
+      } catch (e) {}
+    }
+  }
+  const now = new Date(), d = { items: items, at: kst_(now, 'd') + ' ' + kst_(now, 't') };
+  rcPut_('g2b결과', { t: Date.now(), d: d }, rcC_().get('rc:g2b결과:g') || '');
   return d;
 }
 
