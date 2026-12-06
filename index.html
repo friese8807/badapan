@@ -1001,6 +1001,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .mpin.nolab em,.mpin.noval b,.mpin.hid{display:none}
 .mpin i[data-more]::before{content:attr(data-more);position:absolute;top:-11px;right:-13px;background:#0b2233;color:#fff;font:800 10px/1 sans-serif;padding:2px 4px;border-radius:7px;border:1.5px solid #fff}
 .wfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.expn{display:none;margin-top:10px;padding:12px;border-radius:12px;background:var(--soft)}.expn.open{display:block}
+.exw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.exw button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}.exw button.on{background:var(--p-stop);color:var(--p-stop-ink);border-color:transparent}
+.exrow{display:flex;gap:8px}.exrow input{flex:1;min-width:0;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.exrow .btn{width:auto;margin:0;padding:0 18px}
 .psep{display:flex;align-items:center;gap:8px;margin:22px 2px 10px;color:var(--muted);font-size:13px;font-weight:800}.psep::before,.psep::after{content:'';flex:1;height:1px;background:var(--line,rgba(0,0,0,.12))}.psep b{font-weight:800}
 .ppast .pc{opacity:.72}
 .wleg{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:3px;white-space:nowrap;flex:none;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.2);border-radius:8px;padding:3px 7px;font-size:10.5px;font-weight:700;color:var(--ink);pointer-events:none}
@@ -1893,7 +1896,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796572946';
+const BUILD = '1796573237';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2775,6 +2778,18 @@ function histBlock(b) {
       ${r.n ? `<dt>경쟁</dt><dd>${r.n}개사 참여${r.ru?.length ? ' · 차순위 ' + r.ru.map(esc).join(', ') : ''}${r.alfRank ? ` · 올포랜드 ${r.alfRank}위` : ''}</dd>` : ''}</dl>
     </div>`).join('')}`;
 }
+/* 제외 단어 추가 (관리자): 제목에서 뽑은 단어를 누르거나 직접 써서 '빼고 싶은 단어'에 넣는다 → 다음 불러오기부터 그 단어가 든 공고는 안 보임 */
+const EX_STOP = ['및', '등', '위한', '사업', '용역', '구축', '운영', '년', '연도', '차', '단계'];
+const exWords = b => [...new Set(String(b.title || '').replace(/\d{4}년도?|\(.*?\)|\[.*?\]/g, ' ').split(/[^가-힣A-Za-z0-9]+/).filter(w => w.length >= 2 && !EX_STOP.includes(w)))].slice(0, 12);
+const exHit = w => w ? (S.data.bids || []).filter(x => String(x.title || '').includes(w)).length : 0;
+const exPanel = b => `<div class="expn" id="expn">
+    <div class="sub" style="margin-bottom:6px">단어를 누르거나 직접 써 주세요. 이 단어가 제목에 든 공고는 다음 새로고침부터 안 보여요 (관심·의견 있는 공고는 그대로).</div>
+    <div class="exw">${exWords(b).map(w => `<button type="button" data-exword="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+    <div class="exrow"><input id="exw" maxlength="20" placeholder="빼고 싶은 단어" autocomplete="off"><button class="btn" type="button" data-exadd="${esc(b.id)}">추가</button></div>
+    <div class="sub" id="exhit" style="min-height:1.3em;margin-top:4px"></div>
+    ${(S.data.admin.keywords.exclude || []).length ? `<div class="sub">지금 빼는 단어: ${S.data.admin.keywords.exclude.map(esc).join(', ')}</div>` : ''}</div>`;
+const exHitShow = () => { const w = document.getElementById('exw')?.value.trim(), o = document.getElementById('exhit'); if (o) o.textContent = w && w.length >= 2 ? `지금 목록에서 ${exHit(w)}건에 이 단어가 있어요` : ''; };
+const canEx = () => isAdmin() && !!S.data.admin?.keywords;
 function bidSheet(id) {
   const b = S.data.bids.find(x => x.id === id); if (!b) return;
   const v = b.votes || {}, loc = locate(b);
@@ -2794,7 +2809,9 @@ function bidSheet(id) {
       ${b.url ? `<a class="act" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>원문</a>` : ''}
       <button class="act" data-ics="${esc(b.id)}"><svg class="ak-ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>캘린더</button>
       <button class="act" data-share="${esc(b.id)}"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>공유</button>
+      ${canEx() ? `<button class="act" data-extoggle type="button"><svg class="ak-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>제외 단어</button>` : ''}
     </div>
+    ${canEx() ? exPanel(b) : ''}
     <div class="sec" style="margin-top:12px"><h2>참여 의견</h2><span class="sub">'참여'를 누르면 본부 모두에게 알려요</span></div>
     <div class="btns">${['참여', '보류', '불참'].map(k => `<button class="vote ${b.myVote === k ? 'on' : ''} ${k === '참여' ? 'yes' : ''}" data-vote="${k}" data-id="${esc(b.id)}"><b>${v[k] || 0}</b>${k}</button>`).join('')}</div>
     ${b.joiners?.length ? `<div class="joinbanner">🙋 참여하기로 한 사람 ${b.joiners.length}명<div class="people">${b.joiners.map(n => `<span class="person">${esc(n)}</span>`).join('')}</div></div>` : '<div class="sub" style="margin-top:8px">아직 참여를 누른 사람이 없어요</div>'}
@@ -3770,6 +3787,7 @@ function demoRivals() {
 let bidQT = 0;
 document.addEventListener('input', e => {
   /* 검색칸은 다시 그리지 않고 아래 목록만 바꾼다 — 칸을 새로 만들면 한글 조합이 끊겨 'ㅎㅐㅇㅑㅇ'처럼 풀려 들어간다 */
+  if (e.target.id === 'exw') { document.querySelectorAll('[data-exword]').forEach(x => x.classList.remove('on')); exHitShow(); }
   if (e.target.id === 'bidQ') { S.bidQ = e.target.value; clearTimeout(bidQT); bidQT = setTimeout(() => {
     const box = document.getElementById('bidBody'); if (!box) return; MK.clear(box); box.innerHTML = bidBodyH(); mountMaps(box); }, 120); }
 });
@@ -3850,6 +3868,15 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-act="retry"]'))) return refresh();
     if ((el = q('[data-bidf]'))) { S.bidF = el.dataset.bidf; LS.set('bidF', S.bidF); return rerender(); }
     if ((el = q('[data-star]'))) { const b = S.data.bids.find(x => x.id === el.dataset.star); const on = !b.mine; await api('bidStar', { id: b.id, on }); patchBid(b.id, { mine: on }); return AppKit.toast(on ? '관심 공고에 넣었어요' : '관심을 뺐어요'); }
+    if ((el = q('[data-extoggle]'))) { const pn = document.getElementById('expn'); pn?.classList.toggle('open'); if (pn?.classList.contains('open')) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if ((el = q('[data-exword]'))) { const i = document.getElementById('exw'); i.value = el.dataset.exword; document.querySelectorAll('[data-exword]').forEach(x => x.classList.toggle('on', x === el)); exHitShow(); return; }
+    if ((el = q('[data-exadd]'))) { const w = document.getElementById('exw').value.trim(), k = S.data.admin.keywords, ex = k.exclude || [];
+      if (w.length < 2) return AppKit.toast('두 글자 이상 써 주세요');
+      if (ex.includes(w)) return AppKit.toast(`'${w}'는 이미 빼는 단어예요`);
+      if (ex.length >= 30) return AppKit.toast('빼는 단어는 30개까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
+      el.disabled = true;
+      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: [...ex, w] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
+      sheet.close(); AppKit.toast(`'${w}'를 빼는 단어에 넣었어요`); return refresh(); }
     if ((el = q('[data-vote]'))) { const r = await api('bidVote', { id: el.dataset.id, vote: el.dataset.vote }); patchBid(el.dataset.id, r);
       if (el.dataset.vote === '참여') AppKit.toast(r.myVote === '참여' ? '참여 의사를 본부 모두에게 알렸어요' : '참여를 취소했어요'); return; }
     if ((el = q('[data-cadd]'))) { const ta = document.getElementById('cmt'); const text = ta.value.trim(); if (!text) return AppKit.toast('의견을 적어 주세요');
