@@ -1897,7 +1897,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796573843';
+const BUILD = '1796574461';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2462,7 +2462,7 @@ function bidCard(b) {
     <div class="bbox"><div class="bgrid"><div><i>공고일</i><b>${mdS(b.posted) || '-'}</b></div><div><i>${b.kind === '사전규격' ? '의견 마감' : b.kind === 'R&D공고' ? '접수 마감' : '입찰 마감'}</i><b>${mdS(b.close)} ${esc(hmT(b.closeTime))}</b></div><div><i>금액</i><b class="amt">${wonS(b.budget) || '-'}</b></div></div>
       ${b.ofcl || b.tel ? `<div class="brow"><i>발주처 담당</i><b>${esc(b.ofcl || '')}</b>${b.tel ? `<a href="tel:${esc(b.tel.replace(/[^\d]/g, ''))}" class="tel" onclick="event.stopPropagation()">${esc(b.tel)}</a>` : ''}</div>` : ''}</div>
     ${h ? `<div class="bhist">
-      <div class="bh-h"><b>연차 ${b.hist.rows.length + 1}회째</b>${b.hist.change != null ? `<span>예산 전년 대비 ${b.hist.change > 0 ? '+' : ''}${b.hist.change}%</span>` : ''}</div>
+      <div class="bh-h"><b>${b.hist.est ? '지난 비슷한 공고' : `연차 ${b.hist.rows.length + 1}회째`}</b>${b.hist.est ? '<span>나라장터 낙찰정보 · 이름으로 찾음</span>' : ''}${b.hist.change != null ? `<span>예산 전년 대비 ${b.hist.change > 0 ? '+' : ''}${b.hist.change}%</span>` : ''}</div>
       <div class="brow"><i>${esc(h.y)} 수행사</i><b>${esc(h.win || '정보 없음')}</b>${h.mem?.length > 1 ? '<span class="cs">컨소시엄</span>' : h.mem?.length === 1 ? '<span class="cs">단독</span>' : ''}</div>
       ${h.mem?.length > 1 ? `<div class="mems">${h.mem.map(m => `<span>${esc(m.n)}${m.s != null ? ' ' + m.s + '%' : ''}${m.lead ? ' · 대표' : ''}</span>`).join('')}</div>` : ''}
       <div class="bgrid"><div><i>낙찰률(예산 대비)</i><b>${h.rate ? pct(h.rate) : '-'}</b></div><div><i>투찰률(예정가 대비)</i><b>${bidPct(h.bidRate)}</b></div><div><i>경쟁</i><b>${h.n ? h.n + '개사' : '-'}</b></div></div>
@@ -2769,12 +2769,12 @@ function histBlock(b) {
   const h = b.hist; if (!h?.rows?.length) return '';
   const chips = [h.change != null ? `<span class="hchip">예산 전년 대비 <b class="${h.change > 0 ? 'up' : h.change < 0 ? 'down' : ''}">${h.change > 0 ? '+' : ''}${h.change}%</b></span>` : '',
     h.avgRate ? `<span class="hchip">평균 낙찰률 <b>${pct(h.avgRate)}</b></span>` : '', h.same ? `<span class="hchip">같은 업체 연속 수행</span>` : '', h.alfEver ? `<span class="hchip alf">올포랜드 수행 이력</span>` : ''].join('');
-  return `<div class="sec"><h2>지난 사업 (연차) · ${h.rows.length}건</h2><span class="sub">나라장터 아카이브</span></div>
+  return `<div class="sec"><h2>${h.est ? '지난 비슷한 공고' : '지난 사업 (연차)'} · ${h.rows.length}건</h2><span class="sub">${h.est ? '나라장터 낙찰정보 · 이름으로 찾음' : '나라장터 아카이브'}</span></div>
     <div class="hchips">${chips}</div>
     ${h.rows.map(r => `<div class="hrow ${r.alf ? 'alf' : ''}">
       <div class="row"><b class="y">${esc(r.y)}</b><div class="grow"><div class="t">${r.win ? esc(r.win) : '<span class="sub">낙찰 정보 없음</span>'}${r.alf ? ' <span class="tag alf">올포랜드</span>' : ''}</div>
       <div class="sub">${esc(r.t)}</div></div></div>
-      <dl class="hkv"><dt>사업비(예산)</dt><dd>${wonKo(r.budget) || '-'}</dd><dt>낙찰금액</dt><dd>${wonKo(r.amt) || '-'}</dd><dt>낙찰률</dt><dd><b>${r.rate ? pct(r.rate) : '-'}</b> <span class="sub">예산 대비</span></dd>
+      <dl class="hkv"><dt>사업비(예산)</dt><dd>${wonKo(r.budget) || '-'}</dd><dt>낙찰금액</dt><dd>${wonKo(r.amt) || '-'}</dd>${r.g2b ? `<dt>투찰률</dt><dd><b>${esc(r.bidRate || '-')}</b> <span class="sub">예정가 대비</span></dd>` : `<dt>낙찰률</dt><dd><b>${r.rate ? pct(r.rate) : '-'}</b> <span class="sub">예산 대비</span></dd>`}
       <dt>사업자 구성</dt><dd>${r.mem?.length ? r.mem.map(m => `<span class="mem">${esc(m.n)}${m.s != null ? ` ${m.s}%` : ''}${m.lead ? ' · 대표' : ''}</span>`).join('') : r.win ? `<span class="mem">${esc(r.win)}</span> <span class="sub">(구성 정보 없음)</span>` : '-'}</dd>
       ${r.n ? `<dt>경쟁</dt><dd>${r.n}개사 참여${r.ru?.length ? ' · 차순위 ' + r.ru.map(esc).join(', ') : ''}${r.alfRank ? ` · 올포랜드 ${r.alfRank}위` : ''}</dd>` : ''}</dl>
     </div>`).join('')}`;
