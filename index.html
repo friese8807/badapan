@@ -1208,7 +1208,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .bc-t{display:flex;gap:6px;align-items:flex-start}
 .bc-t .grow{flex:1;min-width:0;color:var(--bc-title);font-weight:800;font-size:15.5px;line-height:1.38;overflow-wrap:anywhere}
 .newb,.preb,.rndb{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;margin-right:6px;vertical-align:2px}
-.newb{background:#fff1dc;color:#c46a00}.rndb{background:var(--p-violet);color:var(--p-violet-ink)}.preb{background:var(--p-blue);color:var(--p-blue-ink)}
+.newb{background:#fff1dc;color:#c46a00}.waitb{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--p-violet);color:var(--p-violet-ink)}
+.wf{display:grid;gap:8px}.wf input{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);min-width:0}
+.wl .wi{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.wl .wi:first-child{border-top:0}.wl .wi .grow{flex:1;min-width:0}.wl .wi b{overflow-wrap:anywhere}.wst{font-size:12px;font-weight:700;color:var(--muted)}.wst.hit{color:var(--p-violet-ink)}.rndb{background:var(--p-violet);color:var(--p-violet-ink)}.preb{background:var(--p-blue);color:var(--p-blue-ink)}
 @media (prefers-color-scheme:dark){.newb{background:#43300e;color:#f4c46a}}
 .bstar{flex:none;border:0;background:none;color:var(--accent);padding:10px;margin:-8px;cursor:pointer;line-height:0}
 .bstar .ak-ic{width:20px;height:20px}.bstar.on{color:var(--star)}.bstar.on .ak-ic{fill:currentColor}
@@ -1908,7 +1910,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796613762';
+const BUILD = '1796621841';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2444,7 +2446,7 @@ function bidCard(b) {
   // 모든 카드가 같은 칸에 같은 정보를 두도록: 꼬리표·D-day / 사업명 / 발주처 / [공고일 · 마감 · 금액] / [연차 · 지난 수행사 · 낙찰률]
   return `<div class="bc" data-bid="${esc(b.id)}">
     <div class="bc-top">${isNew(b) ? '<span class="newb">NEW</span>' : ''}${b.kind === '사전규격' ? '<span class="preb">사전규격</span>' : b.kind === 'R&D공고' ? '<span class="rndb">KIMST R&D</span>' : '<span class="kindb">입찰공고</span>'}
-      ${S.bidSort === 'rel' && relScore(b) ? `<span class="relb">관심 단어 ${b._relN}개</span>` : ''}<span class="ddtag ${ddCls(n)}">${n < 0 && (b.mine || b.joiners?.length) && waitOpen(b) ? '마감 · 개찰 대기' : ddTxt(n)}</span><button class="bstar ${b.mine ? 'on' : ''}" data-star="${esc(b.id)}" aria-label="관심">${IC.star}</button></div>
+      ${b.watch?.length ? '<span class="waitb">기다린 사업</span>' : ''}${S.bidSort === 'rel' && relScore(b) ? `<span class="relb">관심 단어 ${b._relN}개</span>` : ''}<span class="ddtag ${ddCls(n)}">${n < 0 && (b.mine || b.joiners?.length) && waitOpen(b) ? '마감 · 개찰 대기' : ddTxt(n)}</span><button class="bstar ${b.mine ? 'on' : ''}" data-star="${esc(b.id)}" aria-label="관심">${IC.star}</button></div>
     <div class="bc-title">${esc(b.title)}</div>
     <div class="bc-org">${esc(b.demand && b.demand !== b.org ? b.demand : b.org)}</div>
     <div class="bbox"><div class="bgrid"><div><i>공고일</i><b>${mdS(b.posted) || '-'}</b></div><div><i>${b.kind === '사전규격' ? '의견 마감' : b.kind === 'R&D공고' ? '접수 마감' : '입찰 마감'}</i><b>${mdS(b.close)} ${esc(hmT(b.closeTime))}</b></div><div><i>금액</i><b class="amt">${wonS(b.budget) || '-'}</b></div></div>
@@ -2659,7 +2661,7 @@ function absenceSheet() {
 }
 
 /* ══ 화면: 입찰 ══ */
-const BID_F = [['all', '진행 중'], ['new', '새 공고'], ['join', '참여'], ['mine', '관심'], ['yearly', '연차 사업'], ['bid', '입찰공고'], ['rnd', 'KIMST R&D'], ['pre', '사전규격'], ['soon', '7일 내 마감'], ['up', '곧 나올 사업'], ['past', '지난 공고']];
+const BID_F = [['all', '진행 중'], ['new', '새 공고'], ['join', '참여'], ['mine', '관심'], ['watch', '기다리는 사업'], ['yearly', '연차 사업'], ['bid', '입찰공고'], ['rnd', 'KIMST R&D'], ['pre', '사전규격'], ['soon', '7일 내 마감'], ['up', '곧 나올 사업'], ['past', '지난 공고']];
 const bidFs = () => BID_F;
 function bidCount(f) { if (f === 'up') return upCount();
   return bidCount0(f); }
@@ -2697,6 +2699,7 @@ function bidList(raw) {
   let L = S.data.bids.filter(b => f === 'rnd' ? true : f === 'past' ? dday(b.close) < 0 : f === 'mine' ? dday(b.close) >= 0 || (b.mine && waitOpen(b)) : f === 'join' ? dday(b.close) >= 0 || (b.joiners?.length && waitOpen(b)) : dday(b.close) >= 0);   // KIMST R&D는 지난 공고도 함께
   if (f === 'new') L = L.filter(isNew);
   if (f === 'mine') L = L.filter(b => b.mine);
+  if (f === 'watch') L = L.filter(b => b.watch?.length);
   if (f === 'join') L = L.filter(b => b.joiners?.length);
   if (f === 'yearly') L = L.filter(b => b.hist?.rows?.length);
   if (f === 'pre') L = L.filter(b => b.kind === '사전규격');
@@ -2721,6 +2724,7 @@ function pastHits() {
 function bidBodyH() {
   // 곧 나올 사업(연차·KIMST 예상)은 칩 하나로 (2026-11 A안)
   if (S.bidF === 'up') return upH();
+  if (S.bidF === 'watch') return watchPanel() + (bidList(true).length ? bidBodyMain() : '');
   return bidBodyMain();
 }
 function bidBodyMain() {
@@ -2735,10 +2739,31 @@ function bidBodyMain() {
   if (K.length < 2) return `<div class="sub" style="margin:2px 2px 6px">${L.length}건</div>${body(L)}${pastH}`;
   return K.map(([t, c, A]) => `<div class="ksec ${c}"><b>${t}</b><span>${A.length}건</span></div>${body(A)}`).join('') + pastH;
 }
+/* ══ 기다리는 사업 ══ 사업명 낱말(+기관)을 넣어 두면 사전규격·본공고가 뜰 때 휴대폰 알림 (서버가 매시 수집 뒤 확인) */
+const PROP_URL = 'https://friese8807.github.io/proposal-room/';
+const propUrl = b => PROP_URL + '#new=' + encodeURIComponent(b.no || '');
+/* 공고 제목에서 기다릴 낱말 뽑기: 연도·괄호·'용역' 같은 말은 빼고 앞쪽 핵심 낱말 몇 개 */
+const W_STOP = ['및', '등', '위한', '용역', '사업', '사전규격', '입찰공고', '긴급', '재공고'];
+const watchWordOf = t => String(t || '').replace(/\(.*?\)|\[.*?\]|「|」/g, ' ').split(/\s+/).filter(w => w && !/^\d{2,4}(년|년도)?$/.test(w) && !/^['’]?\d{2}(~|-)/.test(w) && !W_STOP.includes(w)).slice(0, 4).join(' ');
+function watchPanel() {
+  const W = S.data.watches || [], lead = isLead(), pv = S.wPre || {};
+  const st = w => w.pre + w.bid ? `<span class="wst hit">${[w.pre && '사전규격 ' + w.pre, w.bid && '본공고 ' + w.bid].filter(Boolean).join(' · ')} 열려 있어요</span>` : `<span class="wst">${w.sentPre ? '사전규격 알림 보냄 · 본공고 기다리는 중' : '아직 안 나왔어요'}</span>`;
+  return `<div class="card"><div class="t" style="font-size:15px">기다리는 사업 넣기</div>
+    <div class="sub" style="margin:4px 0 10px">사업명에 들어갈 낱말을 넣어 두면, 그 사업의 <b>사전규격</b>이나 <b>본공고</b>가 나라장터에 뜰 때 휴대폰으로 알려 드려요 (매시간 확인). 연도는 빼고 넣어 주세요.</div>
+    <div class="wf"><input id="wWord" maxlength="40" placeholder="사업명 낱말 · 예: 해양수산정보 공동활용" value="${esc(pv.word || '')}" autocomplete="off">
+      <input id="wOrg" maxlength="30" placeholder="기관 (선택) · 예: 국립해양조사원" value="${esc(pv.org || '')}" autocomplete="off">
+      ${lead ? `<label class="switch" style="border-top:0;padding:2px 0"><span><b>팀 공용</b><div class="sub">${esc(S.data.me.team)} 모두에게 알려요</div></span><input type="checkbox" id="wTeam"></label>` : ''}
+      <button class="btn" data-watch-add>넣기</button></div>
+    ${Push.state === 'on' ? '' : `<div class="note" style="margin-top:8px">이 휴대폰은 알림이 꺼져 있어요. 더보기 → 알림에서 켜야 바로 받을 수 있어요${S.data.me.email && S.data.me.notify ? ' (지금은 메일로 받아요)' : ''}.</div>`}</div>
+    <div class="sec"><h2>기다리는 사업 ${W.length}</h2>${W.length ? '<span class="sub">공고가 뜨면 아래에 함께 보여요</span>' : ''}</div>
+    <div class="card wl">${W.map(w => `<div class="wi"><div class="grow"><b>${esc(w.word)}</b>${w.org ? ` <span class="sub">· ${esc(w.org)}</span>` : ''}
+        <div class="sub">${w.scope === 'team' ? `<span class="tag pre">팀 공용</span>${w.mine ? '' : esc(w.who) + ' · '}` : ''}${st(w)}</div></div>
+        ${w.canDel ? `<button class="chip" data-watch-del="${esc(w.id)}">빼기</button>` : ''}</div>`).join('') || '<div class="sub">아직 없어요. 위에 사업명 낱말을 넣어 보세요. 사전규격 공고를 열고 \'본공고 알림\'을 눌러도 돼요.</div>'}</div>`;
+}
 function bidsView() {
   const f = S.bidF;
   return `<div class="row" style="gap:8px;align-items:stretch"><input class="search" id="bidQ" type="search" placeholder="공고명·기관·지난 수행사로 찾기" value="${esc(S.bidQ)}" autocomplete="off" style="margin:0"></div>
-    ${chipBar(bidFs().map(([k, t]) => [k, t, bidCount(k)]).filter(([k, , n]) => n > 0 || k === f || k === 'all'), f, 'data-bidf')}
+    ${chipBar(bidFs().map(([k, t]) => [k, t, bidCount(k)]).filter(([k, , n]) => n > 0 || k === f || k === 'all' || k === 'watch'), f, 'data-bidf')}
     <div class="tools1">${f === 'up' ? '' : segs('data-bidsort', S.bidSort, [['close', '마감순'], ['rel', '관련순'], ['org', '발주처별'], ['new', '최신순']])}
       ${S.bidF === 'up' ? '</div>' : `      <select id="bidOrg" class="orgsel ${S.bidOrg ? 'on' : ''}" aria-label="발주처로 거르기"><option value="">발주처 전체</option>${orgOptions().map(([o, n]) => `<option value="${esc(o)}" ${S.bidOrg === o ? 'selected' : ''}>${esc(o)} (${n})</option>`).join('')}</select></div>`}
     <div id="bidBody">${bidBodyH()}</div>
@@ -2788,11 +2813,14 @@ function bidSheet(id) {
       <dt>금액</dt><dd>${wonKo(b.budget) || '공고 확인'}</dd>
       <dt>${b.kind === '사전규격' ? '의견 마감' : b.kind === 'R&D공고' ? '접수 마감' : '입찰 마감'}</dt><dd><b>${md(b.close)}</b> ${esc(hmT(b.closeTime))} · ${ddTxt(dday(b.close))}</dd>
       <dt>게시일</dt><dd>${md(b.posted)}</dd>
+      ${b.watch?.length ? `<dt>기다린 사업</dt><dd>${b.watch.map(w => `<span class="waitb">${esc(w)}</span>`).join(' ')}</dd>` : ''}
       ${(W => W.length ? `<dt style="white-space:nowrap">걸린 단어 ${W.length}개</dt><dd>${W.map(k => `<span class="tag ${(b.kw || []).includes(k) ? 'kwcore' : ''}">${esc(k)}</span>`).join('')}</dd>` : '')(relWords(b))}
     </dl>
     <div class="acts">
       ${b.url ? `<a class="act" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>원문</a>` : ''}
       <button class="act" data-ics="${esc(b.id)}"><svg class="ak-ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>캘린더</button>
+      ${b.no && b.kind !== 'R&D공고' ? `<a class="act" href="${esc(propUrl(b))}" target="_blank" rel="noopener"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>제안실</a>` : ''}
+      ${b.kind === '사전규격' && !b.watch?.length ? `<button class="act" data-watch-from="${esc(b.id)}"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg>알림 받기</button>` : ''}
       <button class="act" data-share="${esc(b.id)}"><svg class="ak-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>공유</button>
       ${canEx() ? `<button class="act" data-extoggle type="button"><svg class="ak-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>제외 단어</button>` : ''}
     </div>
@@ -3252,7 +3280,7 @@ function moreView() {
       <button class="btn danger" style="margin-top:8px" data-act="logout-all">모든 기기에서 로그아웃</button>
     </div>
     <div class="sec"><h2>알림</h2></div>
-    <div class="card"><label class="switch" style="border-top:0;padding-top:0"><span><b>이 휴대폰 알림</b><div class="sub" id="pushSub">${esc(Push.note(Push.state))} · 가입 요청·건의(관리자), 누군가 '참여'를 누를 때</div></span><input type="checkbox" id="pushChk" ${Push.state === 'on' ? 'checked' : ''} ${Push.state === 'on' || Push.state === 'off' ? '' : 'disabled'}></label></div>
+    <div class="card"><label class="switch" style="border-top:0;padding-top:0"><span><b>이 휴대폰 알림</b><div class="sub" id="pushSub">${esc(Push.note(Push.state))} · 기다리는 사업 공고가 뜰 때, 누군가 '참여'를 누를 때, 가입 요청·건의(관리자)</div></span><input type="checkbox" id="pushChk" ${Push.state === 'on' ? 'checked' : ''} ${Push.state === 'on' || Push.state === 'off' ? '' : 'disabled'}></label></div>
     <div class="card"><div class="switch" style="display:block;border-top:0;padding-top:0"><b>받을 메일 주소</b>
         <div class="sub">${me.email ? '지금: ' + esc(me.email) + ' · 바꾸려면 새 주소를 넣어 저장하세요 (비우고 저장하면 지워요)' : '메일 주소가 없어서 아래 알림을 켤 수 없어요. 먼저 회사 메일을 넣어 주세요.'}</div>
         <div class="row" style="gap:8px;margin-top:8px"><input class="search" id="myMail" type="email" inputmode="email" autocomplete="email" placeholder="이름@allforland.com" style="margin:0;flex:1;min-width:0"><button class="seg1" data-email-save>저장</button></div></div>
@@ -3870,7 +3898,7 @@ document.addEventListener('change', async e => {
       if (t.checked) { await Push.on(api, { api: API_URL }); AppKit.toast('이 휴대폰으로 알림을 받아요'); try { await Push.test(api); } catch (x) { AppKit.toast(x.message, 4000); } }
       else { await Push.off(api); AppKit.toast('이 휴대폰 알림을 껐어요'); }
     } catch (x) { AppKit.toast(x.message || '처리하지 못했어요', 4000); }
-    t.checked = Push.state === 'on'; const sb = document.getElementById('pushSub'); if (sb) sb.textContent = Push.note(Push.state) + ' · 가입 요청·건의(관리자), 누군가 \'참여\'를 누를 때'; return;
+    t.checked = Push.state === 'on'; const sb = document.getElementById('pushSub'); if (sb) sb.textContent = Push.note(Push.state) + ' · 기다리는 사업 공고가 뜰 때, 누군가 \'참여\'를 누를 때, 가입 요청·건의(관리자)'; return;
   }
   if (t.id === 'lockOn') { LS.set('lockOn', t.checked); AppKit.toast(t.checked ? '앱 잠금을 켰어요' : '앱 잠금을 껐어요'); }
   if (t.id === 'notify') { try { await api('prefs', { notify: t.checked }); S.data.me.notify = t.checked; AppKit.toast(t.checked ? '참여 알림 메일을 보낼게요' : '참여 알림 메일을 껐어요'); } catch (x) { t.checked = !t.checked; AppKit.toast(x.message); } }
@@ -3935,6 +3963,20 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-go]'))) return tabs.go(el.dataset.go);
     if ((el = q('[data-act="retry"]'))) return refresh();
     if ((el = q('[data-bidf]'))) { S.bidF = el.dataset.bidf; LS.set('bidF', S.bidF); return rerender(); }
+    if ((el = q('[data-watch-add]'))) { const word = document.getElementById('wWord').value.trim(), org = document.getElementById('wOrg').value.trim();
+      if (word.replace(/\s/g, '').length < 2) return AppKit.toast('사업명 낱말을 두 글자 이상 넣어 주세요');
+      el.disabled = true; let r;
+      try { r = await api('watchAdd', { word, org, scope: document.getElementById('wTeam')?.checked ? 'team' : 'me' }); } finally { el.disabled = false; }
+      S.data.watches = r.watches; S.wPre = null; const ids = new Set(r.now || []);
+      S.data.bids.forEach(b => { if (ids.has(b.id)) b.watch = [...new Set([...(b.watch || []), word])]; });
+      rerender(); return AppKit.toast(ids.size ? `넣었어요. 지금 열려 있는 공고 ${ids.size}건이 있어요` : '넣었어요. 공고가 뜨면 알려 드릴게요'); }
+    if ((el = q('[data-watch-del]'))) { if (!AppKit.sure(el, '한 번 더 누르면 빼기')) return; const w = (S.data.watches || []).find(x => x.id === el.dataset.watchDel);
+      const r = await api('watchDel', { id: el.dataset.watchDel }); S.data.watches = r.watches;
+      if (w && !r.watches.some(x => x.word === w.word)) S.data.bids.forEach(b => { if (b.watch) b.watch = b.watch.filter(x => x !== w.word); });
+      rerender(); return AppKit.toast('뺐어요'); }
+    if ((el = q('[data-watch-from]'))) { const b = S.data.bids.find(x => x.id === el.dataset.watchFrom);
+      S.wPre = { word: watchWordOf(b.title), org: '' }; S.bidF = 'watch'; LS.set('bidF', 'watch'); sheet.close(); tabs.go('bids'); rerender();
+      setTimeout(() => document.getElementById('wWord')?.focus(), 300); return AppKit.toast('낱말을 확인하고 \'넣기\'를 눌러 주세요'); }
     if ((el = q('[data-star]'))) { const b = S.data.bids.find(x => x.id === el.dataset.star); const on = !b.mine; await api('bidStar', { id: b.id, on }); patchBid(b.id, { mine: on }); return AppKit.toast(on ? '관심 공고에 넣었어요' : '관심을 뺐어요'); }
     if ((el = q('[data-extoggle]'))) { const pn = document.getElementById('expn'); pn?.classList.toggle('open'); if (pn?.classList.contains('open')) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if ((el = q('[data-exword]'))) { const i = document.getElementById('exw'); i.value = el.dataset.exword; document.querySelectorAll('[data-exword]').forEach(x => x.classList.toggle('on', x === el)); exHitShow(); return; }
@@ -4030,11 +4072,13 @@ const Demo = (() => {
       me: { name: '서의성', company: '올포랜드', team: '해양SI 1팀', role: 'admin', email: 'ex***@company.com', digest: true, notify: true },
       members: ['서의성', '김해솔', '박도윤', '이서진', '최가람', '정하늘', '한바다'],
       keywords: ['해양', '연안', '항만', '해양공간', '디지털트윈', '수로', '해양조사', '전자해도', '해양관측', '해양안전', '갯벌', '어항', 'GIS', '공간정보'],
+      watches: [{ id: 'w1', word: '해양관측망 품질관리', org: '', scope: 'me', who: '서의성', mine: true, canDel: true, pre: 1, bid: 0, sentPre: true },
+        { id: 'w2', word: '해양수산정보 공동활용', org: '해양수산부', scope: 'team', who: '서의성', mine: true, canDel: true, pre: 0, bid: 0, sentPre: false }],
       bids: [
         bid('b1', '사전규격', '스마트 해양공간 통합 플랫폼 고도화 사업', '해양수산부', '해양수산부', 1840000000, -1, 2, ['해양공간', '디지털트윈'], { votes: { 참여: 3, 보류: 1 }, owner: '김해솔', mine: true, comments: [{ id: 'c1', who: '김해솔', text: '작년 1차 사업 수행사 확인 필요. 요구사항 23번 GIS 엔진 조건 검토 중이에요.', at: iso(3), mine: false }] }),
         bid('b2', '입찰공고', '새만금 연안 침식 모니터링 디지털트윈 시범 구축 용역', '조달청', '해양수산부 군산지방해양수산청', 960000000, -6, 5, ['연안', '디지털트윈'], { votes: { 참여: 4 }, owner: '박도윤', myVote: '참여' }),
         bid('b3', '입찰공고', '해양안전 종합정보시스템 기능 개선', '해양경찰청', '해양경찰청', 720000000, -3, 9, ['해양안전'], {}),
-        bid('b4', '사전규격', '국가 해양관측망 자료 품질관리 체계 구축', '국립해양조사원', '국립해양조사원', 530000000, 0, 6, ['해양관측'], { comments: [{ id: 'c2', who: '이서진', text: '관측 부이 연계 범위가 넓어요. 협력사 필요할 듯.', at: iso(1), mine: false }] }),
+        bid('b4', '사전규격', '국가 해양관측망 자료 품질관리 체계 구축', '국립해양조사원', '국립해양조사원', 530000000, 0, 6, ['해양관측'], { watch: ['해양관측망 품질관리'], comments: [{ id: 'c2', who: '이서진', text: '관측 부이 연계 범위가 넓어요. 협력사 필요할 듯.', at: iso(1), mine: false }] }),
         bid('b5', '입찰공고', '전자해도 갱신 및 항로 정보 서비스 운영', '국립해양조사원', '국립해양조사원', 1250000000, -9, 12, ['전자해도', '수로'], { votes: { 보류: 2 } }),
         bid('b6', '입찰공고', '완도군 국가어항 시설 GIS 데이터베이스 구축', '완도군', '완도군', 230000000, 0, 14, ['어항', 'GIS'], {}),
         bid('b7', '사전규격', '신안 갯벌 생태 공간정보 조사 및 지도 제작', '해양환경공단', '해양환경공단', 410000000, -2, 3, ['갯벌', '공간정보'], { owner: '' }),
@@ -4108,6 +4152,10 @@ const Demo = (() => {
     switch (a) {
       case 'load': return JSON.parse(JSON.stringify(D));
       case 'bidStar': bid().mine = p.on; return {};
+      case 'watchAdd': { const w = { id: 'w' + Date.now(), word: p.word, org: p.org, scope: p.scope, who: D.me.name, mine: true, canDel: true, pre: 0, bid: 0, sentPre: false };
+        const ws = p.word.split(/\s+/).map(x => x.toLowerCase()).filter(Boolean), now = D.bids.filter(b => ws.every(x => b.title.replace(/\s/g, '').toLowerCase().includes(x)));
+        now.forEach(b => { b.watch = [...(b.watch || []), p.word]; if (b.kind === '사전규격') w.pre++; else w.bid++; }); D.watches.unshift(w); return { watches: D.watches.slice(), now: now.map(b => b.id) }; }
+      case 'watchDel': D.watches = D.watches.filter(w => w.id !== p.id); return { watches: D.watches.slice() };
       case 'bidOwner': bid().owner = p.owner; return {};
       case 'bidVote': { const b = bid(); if (b.myVote) b.votes[b.myVote]--; if (b.myVote === p.vote) b.myVote = ''; else { b.myVote = p.vote; b.votes[p.vote] = (b.votes[p.vote] || 0) + 1; }
         b.joiners = (b.joiners || []).filter(n => n !== D.me.name); if (b.myVote === '참여') b.joiners.push(D.me.name); return { votes: { ...b.votes }, myVote: b.myVote, joiners: b.joiners.slice() }; }

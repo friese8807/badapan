@@ -39,10 +39,11 @@ const SHEETS = {
   소식: ['id', 'at', 'type', 'bidId', 'userId', 'who', 'text'],
   건의: ['id', 'at', 'userId', 'who', 'text', 'status', 'reply', 'repliedAt'],
   접속: ['at', 'name', 'action', 'device', 'via', 'fail'],
-  낙찰: ['no', 'name', 'org', 'win', 'amt', 'rate', 'n', 'd'],   // 나라장터 용역 낙찰 중 우리 분야만 (전차 사업자 찾기용)
+  낙찰: ['no', 'name', 'org', 'win', 'amt', 'rate', 'n', 'd'],
+  기다림: ['id', 'userId', 'who', 'team', 'scope', 'word', 'org', 'createdAt', 'sent'],   // 기다리는 사업: 이 사업의 사전규격·본공고가 뜨면 알림 (sent = 이미 알린 '종류:공고번호' 목록)   // 나라장터 용역 낙찰 중 우리 분야만 (전차 사업자 찾기용)
 };
 /* 공공데이터 주소 — 공공데이터포털에서 활용 신청한 서비스의 "요청주소"가 다르면 스크립트 속성에서 바꿀 수 있게 했다 */
-const SCHEMA = '5';   // 시트 칸이 늘면 올린다 → 다음 요청 때 머리줄을 저절로 맞춘다
+const SCHEMA = '6';   // 시트 칸이 늘면 올린다 → 다음 요청 때 머리줄을 저절로 맞춘다
 const ENDPOINT = {
   BID: 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServcPPSSrch',          // 나라장터 입찰공고(용역)
   PRE: 'https://apis.data.go.kr/1230000/ao/HrcspSsstndrdInfoService/getPublicPrcureThngInfoServcPPSSrch',  // 나라장터 사전규격(용역)
@@ -365,6 +366,29 @@ const ACTIONS = {
     if (!r.on) L.reverse().forEach(x => del_('관심', x._row));
     return {};
   } },
+  /* 기다리는 사업: 사업명 낱말(+기관)을 넣어 두면 사전규격·본공고가 뜰 때 휴대폰 알림. 팀장 이상은 '팀 공용'으로 넣을 수 있다 */
+  watchAdd: { run: (me, r) => {
+    const word = clip_(r.word, 40).replace(/\s+/g, ' '), org = clip_(r.org, 30);
+    if (nm_(word).length < 2) fail_('사업명에서 두 글자 이상을 넣어 주세요.');
+    const scope = r.scope === 'team' ? 'team' : 'me';
+    if (scope === 'team' && ROLES.indexOf(me.user.role) < 1) fail_('팀 공용은 팀장 이상만 넣을 수 있어요.', 'perm');
+    const W = rows_('기다림');
+    if (W.filter(x => x.userId === me.user.id).length >= 30) fail_('기다리는 사업은 한 사람이 30개까지 넣을 수 있어요.');
+    if (W.some(x => x.userId === me.user.id && nm_(x.word) === nm_(word) && nm_(x.org) === nm_(org))) fail_('이미 넣은 사업이에요.');
+    const w = { id: uid_(), userId: me.user.id, who: me.user.name, team: clip_(me.user.team, 30), scope, word, org, createdAt: now_(), sent: '' };
+    // 지금 이미 올라와 있는 공고는 목록에서 바로 보이므로 알림을 다시 보내지 않게 '알린 것'으로 둔다
+    const now = rows_('공고').filter(b => str_(b.close) >= today_() && watchHit_(w, b));
+    w.sent = now.map(watchKey_).join(',');
+    append_('기다림', w);
+    return { watches: watchesOf_(me), now: now.map(b => b.id) };
+  } },
+  watchDel: { run: (me, r) => {
+    const w = rows_('기다림').find(x => x.id === r.id); if (!w) return { watches: watchesOf_(me) };
+    const mine = w.userId === me.user.id, teamLead = w.scope === 'team' && w.team === me.user.team && ROLES.indexOf(me.user.role) >= 1;
+    if (!mine && !teamLead && me.user.role !== 'admin') fail_('넣은 사람이나 그 팀 팀장만 뺄 수 있어요.', 'perm');
+    del_('기다림', w._row);
+    return { watches: watchesOf_(me) };
+  } },
   bidOwner: { run: (me, r) => {
     const b = rows_('공고').find(x => x.id === r.id); if (!b) fail_('공고를 찾지 못했어요.');
     const owner = clip_(r.owner, 20);
@@ -475,7 +499,7 @@ const ACTIONS = {
     if (r.id === me.user.id) fail_('자기 계정은 지울 수 없어요.');
     const u = rows_('회원').find(x => x.id === r.id); if (!u) return {};
     dropSessions_(u.id);
-    ['관심', '투표'].forEach(n => rows_(n).filter(x => x.userId === u.id).reverse().forEach(x => del_(n, x._row)));
+    ['관심', '투표', '기다림'].forEach(n => rows_(n).filter(x => x.userId === u.id).reverse().forEach(x => del_(n, x._row)));
     del_('회원', rows_('회원').find(x => x.id === r.id)._row);
     return {};
   } },
@@ -534,6 +558,67 @@ function pushToUsers_(match, title, body) {
   pushTo_(x => ok[x.who], title, body);
 }
 
+/* ══════════ 기다리는 사업 ══════════
+   사람마다(또는 팀 공용으로) 사업명 낱말 + (선택) 기관을 넣어 둔다. 매시 수집 뒤 watchNotify_ 가
+   새로 뜬 사전규격·본공고를 찾아 휴대폰 알림(+알림 메일을 켠 사람은 메일)을 보낸다.
+   - 낱말은 띄어쓰기로 나눠 모두 들어 있어야 맞는다(띄어쓰기·대소문자 무시). '2027년' 같은 연도 낱말은 무시한다.
+   - 한 번 알린 공고는 '종류:공고번호'로 기억해 다시 알리지 않는다(정정 공고 차수가 바뀌어도 한 번만).
+   - 사전규격을 알린 뒤 본공고가 뜨면 '본공고 나왔어요 (사전규격 이어서)'로 알린다. */
+const wNorm_ = s => nm_(s).toLowerCase();
+function watchWords_(w) { return String(w.word || '').split(/\s+/).map(wNorm_).filter(x => x.length >= 1 && !/^\d{2,4}(년|년도)?$/.test(x)); }
+function watchHit_(w, b) {
+  const L = watchWords_(w); if (!L.length) return false;
+  const t = wNorm_(b.title); if (!L.every(x => t.indexOf(x) >= 0)) return false;
+  return !w.org || wNorm_(String(b.org || '') + ' ' + String(b.demand || '')).indexOf(wNorm_(w.org)) >= 0;
+}
+function watchKey_(b) { return (b.kind === '사전규격' ? 'P' : b.kind === 'R&D공고' ? 'K' : 'B') + ':' + String(b.no || b.id).split('-')[0]; }
+function watchRows_() { try { return rows_('기다림'); } catch (e) { return []; } }
+/* 이 사람에게 해당하는 것: 자기가 넣은 것 + 자기 팀 공용 */
+function watchesFor_(u) { return watchRows_().filter(w => w.userId === u.id || (w.scope === 'team' && w.team && w.team === u.team)); }
+function watchesOf_(me) {
+  const t = today_(), open = rows_('공고').filter(b => str_(b.close) >= t), lead = ROLES.indexOf(me.user.role) >= 1;
+  return watchesFor_(me.user).map(w => {
+    const hits = open.filter(b => watchHit_(w, b));
+    return { id: w.id, word: w.word, org: w.org, scope: w.scope, who: w.who, mine: w.userId === me.user.id, at: w.createdAt,
+      canDel: w.userId === me.user.id || (w.scope === 'team' && lead) || me.user.role === 'admin',
+      pre: hits.filter(b => b.kind === '사전규격').length, bid: hits.filter(b => b.kind !== '사전규격').length,
+      sentPre: String(w.sent || '').split(',').some(k => k.indexOf('P:') === 0) };
+  }).sort((a, b) => (b.pre + b.bid) - (a.pre + a.bid) || String(b.at).localeCompare(String(a.at)));
+}
+function watchNotify_() {
+  const W = watchRows_(); if (!W.length) return 0;
+  const t = today_(), y = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
+  const B = rows_('공고').filter(b => str_(b.close) >= t || str_(b.posted) >= y);
+  const U = rows_('회원').filter(u => u.status === 'active');
+  const eok = v => { const n = Number(v) || 0; return n ? (n / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : '금액 미정'; };
+  const md = d => { d = str_(d); return d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : ''; };
+  let n = 0;
+  W.forEach(w => {
+    const sent = String(w.sent || '').split(',').filter(Boolean);
+    const hits = B.filter(b => watchHit_(w, b) && sent.indexOf(watchKey_(b)) < 0)
+      .sort((a, b) => (a.kind === '사전규격' ? 0 : 1) - (b.kind === '사전규격' ? 0 : 1));   // 같이 뜨면 사전규격을 먼저
+    if (!hits.length) return;
+    const to = U.filter(u => w.scope === 'team' ? u.team === w.team : u.id === w.userId), ids = {}; to.forEach(u => ids[u.id] = 1);
+    const lines = [];
+    hits.forEach(b => {
+      const pre = b.kind === '사전규격', follow = !pre && sent.some(k => k.indexOf('P:') === 0);
+      const title = pre ? '🔔 사전규격 나왔어요' : b.kind === 'R&D공고' ? '🔔 R&D 공고 나왔어요' : follow ? '🔔 본공고 나왔어요 (사전규격 이어서)' : '🔔 본공고 나왔어요';
+      const body = `${String(b.title).slice(0, 70)} · ${b.demand || b.org} · ${eok(b.budget)} · ${pre ? '의견 마감' : '마감'} ${md(b.close)} · 기다린 사업 '${w.word}'`;
+      pushToUsers_(u => ids[u.id], title, body);
+      lines.push(title.replace('🔔 ', '') + '\n  ' + body);
+      sent.push(watchKey_(b)); n++;
+    });
+    update_('기다림', w._row, { sent: sent.slice(-80).join(',') });
+    const mails = to.filter(u => u.email && on_(u.notify)).map(u => u.email);
+    if (mails.length) try { MailApp.sendEmail({ bcc: mails.join(','), to: Session.getEffectiveUser().getEmail(), subject: `[올포오션] 기다리던 사업 공고 · ${w.word}`,
+      body: lines.join('\n\n') + '\n\n' + APP_URL + '\n(알림 끄기: 앱 → 더보기 → 알림 · 기다리는 사업 빼기: 앱 → 입찰 → 기다리는 사업)' }); } catch (e) { console.warn('기다림 메일', e); }
+  });
+  return n;
+}
+/** 점검: 기다리는 사업과 지금 열린 공고가 어떻게 맞는지 실행 로그로 본다(알림은 보내지 않음) */
+function testWatch() { const t = today_(), B = rows_('공고').filter(b => str_(b.close) >= t);
+  watchRows_().forEach(w => { const h = B.filter(b => watchHit_(w, b)); console.log(`${w.who} · '${w.word}'${w.org ? ' / ' + w.org : ''} (${w.scope}) → 열린 공고 ${h.length}건, 이미 알림 ${String(w.sent || '').split(',').filter(Boolean).length}건`); h.slice(0, 5).forEach(b => console.log('   ' + b.kind + ' ' + b.title)); }); }
+
 /* 시트 머리줄 맞추기 — 칸이 늘어난 새 버전을 배포하면 첫 요청 때 한 번만 실행된다 */
 function upgrade_() {
   const p = PropertiesService.getScriptProperties();
@@ -568,7 +653,7 @@ function load_(me) {
     members: members.map(x => x.name),
     keywords: kw.words,
     collectedAt: getSetting_('collectedAt', ''), weatherAt: getSetting_('weatherAt', ''),
-    bids: part_(E, '공고', () => bids_(me), []), sites: part_(E, '현장', () => sites_(me), []), projects: getSetting_('projAuto', []), projAt: getSetting_('projAt', ''),
+    bids: part_(E, '공고', () => bids_(me), []), watches: part_(E, '기다리는 사업', () => watchesOf_(me), []), sites: part_(E, '현장', () => sites_(me), []), projects: getSetting_('projAuto', []), projAt: getSetting_('projAt', ''),
     absence: part_(E, '휴가·출장', () => absFor_(absence_(), u.role), { on: false, list: [] }), sessions: part_(E, '기기', () => sessions_(me), []),
     news: part_(E, '소식', () => news_(me), []), myFeedback: part_(E, '건의', () => feedbackOf_(me, false).slice(0, 20), []), upcoming: getSetting_('upcoming', []), kimstUp: getSetting_('kimstUp', null), historyAt: getSetting_('historyAt', ''),
     admin: u.role === 'admin' ? part_(E, '관리자', () => admin_(), null) : null,
@@ -578,16 +663,17 @@ function load_(me) {
 function bids_(me) {
   const from = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), TZ, 'yyyy-MM-dd');
   const stars = rows_('관심'), votes = rows_('투표'), cms = rows_('의견');
-  const kw = kw_();
+  const kw = kw_(), MW = watchesFor_(me.user);
   const touched = id => b => b.bidId === id;
+  const waited = b => MW.filter(w => watchHit_(w, b)).map(w => w.word);
   const fromRnd = Utilities.formatDate(new Date(Date.now() - 120 * 864e5), TZ, 'yyyy-MM-dd');   // R&D공고는 1년에 몇 번뿐이라 지난 것도 넉 달까지 보여 준다
   // 관심(별)·참여 공고는 마감이 지나도 개찰 결과가 나올 때까지 남긴다 (개찰 여부는 syncHistory가 아카이브 '개찰 결과'로 기록)
   const opened = {}; getSetting_('opened', []).forEach(n => opened[n] = 1);
   const isOpen = b => !!opened[String(b.no || '').split('-')[0]];
   return rows_('공고').filter(b => str_(b.close) >= (b.kind === 'R&D공고' ? fromRnd : from) || (b.kind !== 'R&D공고' && (stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여')) && !isOpen(b)))
     // 빼는 단어가 제목에 있으면 담당·관심(별)·'참여'가 아닌 한 뺀다 ('불참'·'보류'를 눌렀다고 다시 보이지 않게)
-    .filter(b => !excluded_(b.title, kw, b.org + ' ' + b.demand) || b.owner || stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여'))
-    .filter(b => b.owner || b.kind === 'R&D공고' || relevant_(b.title, b.org + ' ' + b.demand, kw) || stars.some(touched(b.id)) || votes.some(touched(b.id)) || cms.some(touched(b.id)))
+    .filter(b => !excluded_(b.title, kw, b.org + ' ' + b.demand) || b.owner || stars.some(touched(b.id)) || votes.some(x => x.bidId === b.id && x.vote === '참여') || waited(b).length)
+    .filter(b => b.owner || b.kind === 'R&D공고' || relevant_(b.title, b.org + ' ' + b.demand, kw) || stars.some(touched(b.id)) || votes.some(touched(b.id)) || cms.some(touched(b.id)) || waited(b).length)
     .map(b => {
     const v = {}; let my = '';
     votes.filter(x => x.bidId === b.id).forEach(x => { v[x.vote] = (v[x.vote] || 0) + 1; if (x.userId === me.user.id) my = x.vote; });
@@ -595,7 +681,7 @@ function bids_(me) {
       ofcl: b.ofcl || '', tel: /^[\d\-() ]{7,20}$/.test(String(b.tel || '')) ? String(b.tel) : '',
       posted: str_(b.posted), close: str_(b.close), closeTime: hm_(b.closeTime), url: /^https:\/\/([\w.-]*g2b\.go\.kr|www\.iris\.go\.kr)\//.test(b.url) ? b.url : '',
       kw: String(b.kw || '').split(',').filter(Boolean), owner: b.owner, votes: v, myVote: my, joiners: joiners_(votes, b.id), hist: histOf_(b.hist),
-      mine: stars.some(x => x.bidId === b.id && x.userId === me.user.id), opened: isOpen(b),
+      mine: stars.some(x => x.bidId === b.id && x.userId === me.user.id), opened: isOpen(b), watch: waited(b),
       comments: commentsFrom_(cms, me, b.id) };
   });
 }
@@ -772,7 +858,9 @@ function saveBids_(found, have, old) {
 /** 나라장터 입찰공고·사전규격(용역)에서 기간 안의 관련 공고를 고른다 */
 function gather_(key, kw, start, end) {
   const found = [];
-  const pick = (title, org) => relevant_(title, org, kw);
+  const W = watchRows_();
+  // 관심 단어에 안 걸려도 누군가 '기다리는 사업'으로 등록한 공고는 모은다
+  const pick = (title, org) => relevant_(title, org, kw) || (W.some(w => watchHit_(w, { title, org })) ? ['기다림'] : null);
   const prop = PropertiesService.getScriptProperties();
   // 입찰공고 (용역)
   for (let page = 1; page <= 10; page++) {
@@ -846,6 +934,7 @@ function collectBids() {
   // KIMST(해양수산과학기술진흥원) R&D 사업공고 — 나라장터에는 없어서 진흥원 사업공고 게시판에서 모은다
   try { found.push(...kimst_(1)); } catch (e) { console.warn('KIMST', e); }
   let n = saveBids_(found, have, old);
+  try { watchNotify_(); } catch (e) { console.warn('기다리는 사업 알림', e); }
   setSetting_('collectedAt', now_());
   try { const k = getSetting_('kimstUp', null); if (!k || Date.now() - new Date(k.at).getTime() > 20 * 36e5) kimstForecast(); } catch (e) { console.warn('KIMST 예상', e); }
   // 수집 시작 전에 올라온 공고 채우기(지난 45일) — 몇 번의 실행에 나눠서
@@ -1311,6 +1400,7 @@ function morningDigest(onlyTo) {
   const html = `<div style="font-family:'Malgun Gothic',Apple SD Gothic Neo,sans-serif;color:#1f2d3d;max-width:760px">
     <h2 style="font-size:18px;margin:0 0 4px">올포오션 아침 요약 · ${md(t)}</h2>
     <p style="font-size:12px;color:#666;margin:0 0 6px">새 공고 ${fresh.length}건 · 3일 안 마감 ${due.length}건${mine.length ? ' · 참여 공고 ' + mine.length + '건' : ''}${bad.length ? ' · 작업 유의 현장 ' + bad.length + '곳' : ''}</p>
+    <!--WATCH-->
     ${mine.length ? sec('🙋 참여하기로 한 공고', mine.length, '#2e9e5b') + table(mine, 10) : ''}
     ${sec('🆕 새 공고 (어제·오늘)', fresh.length, '#1f7fd0') + table(fresh, 15)}
     ${sec('⏰ 3일 안 마감', due.length, '#d0392b') + table(due, 15)}
@@ -1320,8 +1410,12 @@ function morningDigest(onlyTo) {
   const txt = b => `· [${(KIND[b.kind] || [b.kind])[0]}] ${b.title} / ${b.demand || b.org} / ${eok(b.budget)} / ${md(b.close)} ${dd(b.close)}`;
   const body = [`올포오션 아침 요약 ${t}`, '', `[새 공고 ${fresh.length}건]`, ...fresh.slice(0, 15).map(txt), '', `[3일 안 마감 ${due.length}건]`, ...due.slice(0, 15).map(txt), '', APP_URL].join('\n');
   const to = onlyTo ? [{ email: onlyTo }] : rows_('회원').filter(u => u.status === 'active' && on_(u.digest) && u.email);
+  // 기다리는 사업: 받는 사람마다 자기(와 팀 공용) 기다리는 사업에 맞는 열린 공고를 맨 위에
+  const ALL = rows_('공고').map(b => Object.assign({}, b, { posted: str_(b.posted), close: str_(b.close), closeTime: hm_(b.closeTime) })).filter(b => b.close >= t);
   to.forEach(u => {
-    try { MailApp.sendEmail({ to: u.email, subject: `[올포오션] ${md(t)} 새 공고 ${fresh.length} · 마감 임박 ${due.length}${mine.length ? ' · 참여 ' + mine.length : ''}`, body, htmlBody: html }); } catch (e) { console.warn(e); }
+    const WL = u.id ? watchesFor_(u) : [], wb = WL.length ? ALL.filter(b => WL.some(w => watchHit_(w, b))).sort((a, b) => b.posted.localeCompare(a.posted)) : [];
+    const hu = wb.length ? sec('🔔 기다리는 사업', wb.length, '#7c5cd6') + table(wb, 10) : '';
+    try { MailApp.sendEmail({ to: u.email, subject: `[올포오션] ${md(t)} 새 공고 ${fresh.length} · 마감 임박 ${due.length}${mine.length ? ' · 참여 ' + mine.length : ''}${wb.length ? ' · 기다리는 사업 ' + wb.length : ''}`, body, htmlBody: html.replace('<!--WATCH-->', hu) }); } catch (e) { console.warn(e); }
   });
 }
 /** 점검: 아침 메일을 지금 나(실행한 계정)에게만 한 번 보내 본다 */
