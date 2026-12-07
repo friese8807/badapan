@@ -314,6 +314,7 @@ const ACTIONS = {
   load: { run: load_ },
   rivals: { run: () => rivals_() },
   openings: { run: () => openings_() },
+  debar: { run: (me, r) => debar_(r.text) },   // 부정당업체 검색 (개찰알림에서 옮겨 옴)
   logout: { run: me => { del_('세션', me.session._row); return {}; } },
   logoutAll: { run: me => { dropSessions_(me.user.id); return {}; } },
   sessionOut: { run: (me, r) => { const s = rows_('세션').find(x => x.id === r.id && x.userId === me.user.id); if (s) del_('세션', s._row); return sessions_(me); } },
@@ -819,6 +820,8 @@ function collectBids() {
   if (!getSetting_('backfillAt', '')) { try { n += backfill_(key, kw, t0, have, old); } catch (e) { console.warn('지난 공고 채우기', e); } }
   // 연차 사업 이력: 새 공고가 있거나 6시간이 지났으면 아카이브에서 다시 맞춘다 (시간이 남을 때만)
   // 나라장터 낙찰정보를 하루씩 모아 둔다(이 API는 한 번에 7일 미만만 받아 준다) — 어제까지 + 15개월 전까지 조금씩 거슬러
+  // 부정당제재 이력(검색에서 지난 제재까지 보여 주려고) — 12시간마다 최근 400일, 7일마다 전체
+  if (Date.now() - t0 < 2.5 * 6e4) try { dbrHistory_(true); } catch (e) { console.warn('제재 이력', e); }
   let nb = 0; if (Date.now() - t0 < 3.5 * 6e4) try { nb = syncScsbid_(key, kw, t0); } catch (e) { console.warn('낙찰 모으기', e); }
   if (Date.now() - t0 < 4.5 * 6e4) try { if (n || nb || Date.now() - new Date(getSetting_('historyAt', 0)).getTime() > 6 * 36e5) syncHistory(); } catch (e) { console.warn('연차 이력', e); }
   // 앱 불러오기 점검 (느리거나 오류면 관리자에게 메일)
@@ -1505,3 +1508,204 @@ function jwt_(v, aud) {
   }
   return msg + '.' + pB64u_(pBytes_(r, 32).concat(pBytes_(s, 32)));
 }
+
+// ════════════════════════ 부정당업체 검색 (개찰알림 앱에서 옮겨 옴) ════════════════════════
+/* 조달청 사용자정보 서비스: 조달업체 기본정보(업체명→사업자번호)·부정당제재업체. 같은 인증키(DATA_GO_KR_KEY)에 활용신청이 되어 있어야 한다.
+   지난 제재까지 보려고 2016-09 이후 제재 이력을 '제재이력' 시트에, 업체 이름→사업자번호를 '업체' 시트에 모아 둔다(수집 때 12시간마다 갱신) */
+const DBR_USR = 'https://apis.data.go.kr/1230000/ao/UsrInfoService02/';
+const DBR_HIST_COLS = ['bizno', 'corpNm', 'start', 'end', 'instt', 'law', 'clause', 'reason', 'status', 'doc', 'days', 'posted'];
+let DBR_TRACE = [], DBR_HIST = null, DBR_DICT = null;
+const dbrNorm_ = x => String(x || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|\s/g, '').toLowerCase();
+const dbrDay_ = d => Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+function dbrUrl_(url, params) {
+  const q = Object.assign({ serviceKey: prop_('DATA_GO_KR_KEY'), type: 'json' }, params);
+  return url + '?' + Object.keys(q).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(q[k])).join('&');
+}
+function dbrParse_(res, url) {
+  const text = res.getContentText();
+  if (res.getResponseCode() === 404) throw new Error('없는 주소 (404): ' + String(url).split('/').pop());
+  if (res.getResponseCode() >= 500) throw new Error('나라장터 서버 오류 ' + res.getResponseCode());
+  if (/^\s*</.test(text)) { const m = text.match(/<(returnAuthMsg|errMsg|resultMsg)>([^<]*)</); throw new Error(m ? m[2] : 'XML 응답: ' + text.slice(0, 120)); }
+  const j = JSON.parse(text);
+  const g = j.OpenAPI_ServiceResponse && j.OpenAPI_ServiceResponse.cmmMsgHeader;
+  if (g) throw new Error(g.returnAuthMsg || g.errMsg || '인증 오류');
+  const ne = Object.keys(j).find(k => /ResponseError/i.test(k));
+  if (ne) { const hh = (j[ne] && j[ne].header) || {}; throw new Error((hh.resultCode || '') + ' ' + (hh.resultMsg || '')); }
+  const h = (j.response || j).header || {};
+  if (h.resultCode && !/^0?0$/.test(String(h.resultCode))) throw new Error(h.resultCode + ' ' + (h.resultMsg || ''));
+  return (j.response || j).body || {};
+}
+function dbrCall_(url, params) {
+  let res = null, lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try { res = UrlFetchApp.fetch(dbrUrl_(url, params), { muteHttpExceptions: true }); lastErr = null; } catch (e) { res = null; lastErr = e; }
+    if (res && res.getResponseCode() < 500) break;
+    if (i < 2) Utilities.sleep(1500 * (i + 1));
+  }
+  if (!res) throw new Error('나라장터 연결 실패: ' + String(lastErr && lastErr.message || lastErr).replace(/serviceKey=[^&\s]+/gi, 'serviceKey=***').slice(0, 100));
+  return dbrParse_(res, url);
+}
+/* 여러 조회를 10개씩 한꺼번에 — 결과는 [{ body } 또는 { err }] */
+function dbrFetchMany_(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i += 10) {
+    const part = list.slice(i, i + 10); let res;
+    try { res = UrlFetchApp.fetchAll(part.map(x => ({ url: dbrUrl_(x.url, x.params), muteHttpExceptions: true }))); }
+    catch (e) { part.forEach(x => { try { out.push({ body: dbrCall_(x.url, x.params) }); } catch (e2) { out.push({ err: String(e2.message || e2) }); } }); continue; }
+    res.forEach((r, k) => { try { out.push({ body: dbrParse_(r, part[k].url) }); } catch (e) { out.push({ err: String(e.message || e) }); } });
+  }
+  return out;
+}
+const dbrItems_ = body => { const it = body && body.items; return Array.isArray(it) ? it : it && it.item ? [].concat(it.item) : []; };
+function dbrTrace_() {
+  const g = {};
+  DBR_TRACE.forEach(t => { const k = t.api; g[k] = g[k] || { n: 0, calls: 0, err: '' }; g[k].calls += t.calls || 1; g[k].n += t.n; if (t.err) g[k].err = t.err; });
+  return '서버 조회 결과: ' + Object.keys(g).map(k => k + ' ' + g[k].calls + '번 ' + g[k].n + '건' + (g[k].err ? ' (오류: ' + g[k].err.slice(0, 60) + ')' : '')).join(' · ');
+}
+/** 이름이 얼마나 비슷한지 0~1 (한 글자 오타는 0.85) */
+function dbrSimilar_(a, b) {
+  if (!a || !b) return 0; if (a === b) return 1;
+  if (Math.abs(a.length - b.length) <= 1 && a.length >= 3) {
+    let i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } diff++; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } if (diff > 1) break; }
+    diff += (a.length - i) + (b.length - j);
+    if (diff <= 1) return 0.85;
+  }
+  const bg = t => { const o = {}; for (let k = 0; k < t.length - 1; k++) o[t.substr(k, 2)] = (o[t.substr(k, 2)] || 0) + 1; return o; };
+  const A = bg(a), B = bg(b); let inter = 0, na = 0, nb = 0;
+  Object.keys(A).forEach(k => { na += A[k]; if (B[k]) inter += Math.min(A[k], B[k]); });
+  Object.keys(B).forEach(k => nb += B[k]);
+  return na + nb ? 2 * inter / (na + nb) : 0;
+}
+function dbrSanction_(x) {
+  const d = v => { const m = String(v || '').match(/(\d{4})[-.\/]?(\d{2})[-.\/]?(\d{2})/); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; };
+  return { doc: x.unptRsttDocNm || '', start: d(x.rsttBgnDate), end: d(x.rsttEndDate), instt: x.insttNm || '', law: x.lawordNm || '', clause: x.lawordArtclClause || '',
+    reason: x.lawordArtclClauseCdNm || x.enfcPrvNm || '', status: x.rsttProgrsNm || '', months: x.rsttPrdMonthNum || '', days: x.rsttPrdDayNum || '', posted: String(x.ntfcnDt || '').slice(0, 10) };
+}
+function dbrSheet_(name, head) { const ss = ss_(); let sh = ss.getSheetByName(name); if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); } return sh; }
+const dbrRows_ = sh => { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, sh.getLastColumn()).getValues(); };
+/** 제재 이력: 사업자번호 조회는 지금 유효한 제재만 주므로, 지난 이력은 제재시작일 조회(조회구분 2)로 모은다. 7일마다 전체, 12시간마다 최근 400일 */
+function dbrHistory_(refresh) {
+  if (DBR_HIST && !refresh) return DBR_HIST;
+  const sh = dbrSheet_('제재이력', DBR_HIST_COLS), P = PropertiesService.getScriptProperties();
+  const cell = v => v instanceof Date ? dbrDay_(v) : String(v == null ? '' : v);
+  const old = dbrRows_(sh).map(r => { const o = {}; DBR_HIST_COLS.forEach((k, i) => o[k] = cell(r[i])); o.bizno = o.bizno.replace(/\D/g, '').padStart(10, '0'); return o; });
+  let list = old;
+  if (refresh) {
+    const age = Date.now() - Number(P.getProperty('dbrHistAt') || 0);
+    if (!old.length || age > 7 * 864e5) list = dbrBetween_(new Date(2016, 8, 1), new Date(), old);
+    else if (age > 12 * 36e5) list = dbrBetween_(new Date(Date.now() - 400 * 864e5), new Date(), old);
+    if (list !== old && list.length) {
+      if (old.length) sh.getRange(2, 1, old.length, DBR_HIST_COLS.length).clearContent();
+      const rg = sh.getRange(2, 1, list.length, DBR_HIST_COLS.length); try { rg.setNumberFormat('@'); } catch (e) {}
+      rg.setValues(list.map(o => DBR_HIST_COLS.map(k => o[k] || '')));
+    }
+  }
+  DBR_HIST = list; return list;
+}
+function dbrBetween_(from, to, old) {
+  const P = PropertiesService.getScriptProperties(), key = o => [o.bizno, o.start, o.end, o.instt, o.doc].join('|');
+  const map = {}; (old || []).forEach(o => map[key(o)] = o);
+  let W = Number(P.getProperty('dbrHistWin') || 92), got = 0, errs = 0, lastErr = '', calls = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const L = [];
+    for (let e = +to; e > +from; e -= W * 864e5) { const b = new Date(Math.max(+from, e - W * 864e5 + 6e4));
+      L.push({ url: DBR_USR + 'getUnptRsttCorpInfo02', params: { numOfRows: 999, pageNo: 1, inqryDiv: '2', inqryBgnDt: ymdhm_(b), inqryEndDt: ymdhm_(new Date(e)) } }); }
+    const eat = res => res.forEach(r => { if (r.err) { errs++; lastErr = r.err; return; }
+      dbrItems_(r.body).forEach(x => { if (!x.bizno) return; got++; const o = dbrSanction_(x); o.bizno = String(x.bizno); o.corpNm = x.corpNm || ''; map[key(o)] = o; }); });
+    const first = dbrFetchMany_(L), more = []; calls += L.length; eat(first);
+    first.forEach((r, i) => { const t = Number(r.body && r.body.totalCount || 0);
+      for (let pg = 2; pg <= Math.min(10, Math.ceil(t / 999)); pg++) more.push({ url: L[i].url, params: Object.assign({}, L[i].params, { pageNo: pg }) }); });
+    if (more.length) { calls += more.length; eat(dbrFetchMany_(more)); }
+    if (got || W <= 31) break;
+    W = 31;   // 긴 기간에 0건·오류를 주는 API가 있어 한 번은 짧게 잘라 다시
+  }
+  DBR_TRACE.push({ api: '제재 이력(' + W + '일씩)', n: got, calls: calls, err: errs ? errs + '번 실패: ' + lastErr : '' });
+  if (got) P.setProperty('dbrHistWin', String(W));
+  if (!errs && got) P.setProperty('dbrHistAt', String(Date.now()));
+  return Object.keys(map).map(k => map[k]);
+}
+/** 업체 사전 ('업체' 시트: 사업자번호 | 업체명 | 모은 날) + 제재 이력의 이름 */
+function dbrCompanies_() {
+  if (DBR_DICT) return DBR_DICT;
+  const map = {};
+  dbrRows_(dbrSheet_('업체', ['사업자번호', '업체명', '모은 날'])).forEach(r => { const b = String(r[0]).replace(/\D/g, '').padStart(10, '0'); if (b !== '0000000000' && r[1]) map[b] = String(r[1]); });
+  try { dbrHistory_().forEach(h => { if (h.bizno && !map[h.bizno]) map[h.bizno] = h.corpNm; }); } catch (e) {}
+  DBR_DICT = Object.keys(map).map(b => ({ bizno: b, name: map[b] }));
+  return DBR_DICT;
+}
+function dbrDictAdd_(pairs) {
+  const sh = dbrSheet_('업체', ['사업자번호', '업체명', '모은 날']), n = sh.getLastRow(), have = {};
+  if (n > 1) sh.getRange(2, 1, n - 1, 1).getValues().forEach(r => have[String(r[0]).replace(/\D/g, '').padStart(10, '0')] = 1);
+  const today = dbrDay_(new Date()), add = [];
+  pairs.forEach(([b, nm]) => { b = String(b || '').replace(/\D/g, ''); if (b.length !== 10 || !nm || have[b]) return; have[b] = 1; add.push([b, String(nm).trim(), today]); });
+  if (!add.length) return 0;
+  const rg = sh.getRange(n + 1, 1, add.length, 3); try { rg.setNumberFormat('@'); } catch (e) {}
+  rg.setValues(add); DBR_DICT = null; return add.length;
+}
+/** 업체명 → 조달업체 기본정보. 기간을 길게 주면 0건이라 1년씩 나눠 묻는다(업체명은 '포함' 검색) */
+function dbrCorpByName_(name) {
+  const now = new Date(), clean = String(name).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g, '').trim(), seen = {}, out = [];
+  const take = (res, label, calls) => { let n = 0, errs = 0, lastErr = '';
+    res.forEach(r => { if (r.err) { errs++; lastErr = r.err; return; } dbrItems_(r.body).forEach(c => { const b = String(c.bizno || ''); n++; if (b && !seen[b]) { seen[b] = 1; out.push(c); } }); });
+    DBR_TRACE.push({ api: label, n: n, calls: calls, err: errs ? errs + '번 실패: ' + lastErr : '' }); };
+  const yearAgo = k => { const d = new Date(now); d.setFullYear(d.getFullYear() - k); return d; };
+  const names = [...new Set([clean || name, name].filter(Boolean))], q = '"' + names[0] + '"';
+  const run = (label, divs, k0, k1) => { const L = [];
+    for (let k = k0; k < k1; k++) divs.forEach(dv => names.forEach(nm => L.push({ url: DBR_USR + 'getPrcrmntCorpBasicInfo02',
+      params: { numOfRows: 100, pageNo: 1, inqryDiv: dv, inqryBgnDt: ymdhm_(yearAgo(k + 1)), inqryEndDt: ymdhm_(k ? yearAgo(k) : now), corpNm: nm } })));
+    take(dbrFetchMany_(L), '기본정보 ' + label, L.length); };
+  run(q + ' 변경일 최근 3년', ['2'], 0, 3);
+  if (!out.length) run(q + ' 등록·변경 3~10년', ['1', '2'], 3, 10);
+  if (!out.length) run(q + ' 등록 최근 3년', ['1'], 0, 3);
+  return out;
+}
+/** 업체 이름(또는 사업자번호 10자리)으로 부정당제재 여부 — ① 업체 사전 ② 조달업체 기본정보 ③ 비슷한 이름 → 사업자번호마다 제재 조회 + 지난 제재 이력 */
+function debar_(text) {
+  text = String(text || '').trim(); if (!text) throw new Error('업체 이름이나 사업자번호를 넣어 주세요');
+  if (!prop_('DATA_GO_KR_KEY')) throw new Error('서버에 공공데이터 인증키(DATA_GO_KR_KEY)가 없어요');
+  DBR_TRACE = [];
+  const digits = text.replace(/[^\d]/g, ''), byNo = {};
+  const put = (bizno, info) => { bizno = String(bizno || '').replace(/[^\d]/g, ''); if (bizno.length !== 10) return null;
+    const o = byNo[bizno] = byNo[bizno] || { bizno: bizno, name: '', ceo: '', addr: '', kind: '', sanctions: [] };
+    Object.keys(info || {}).forEach(k => { if (info[k] && !o[k]) o[k] = info[k]; }); return o; };
+  const isNo = /^\d{10}$/.test(digits) && !/[가-힣A-Za-z]/.test(text), key = dbrNorm_(text);
+  if (isNo) put(digits, {});
+  else {
+    const dict = dbrCompanies_();
+    dict.forEach(c => { const n = dbrNorm_(c.name); if (n === key || (key.length >= 2 && n.indexOf(key) >= 0)) put(c.bizno, { name: c.name, match: n === key ? 'exact' : 'part' }); });
+    DBR_TRACE.push({ api: '업체 사전(' + dict.length + '곳)', n: Object.keys(byNo).length, calls: 0 });
+    if (!Object.keys(byNo).some(b => byNo[b].match === 'exact')) {
+      dbrCorpByName_(text).forEach(c => put(c.bizno, { name: c.corpNm, ceo: c.ceoNm, addr: [c.rgnNm || '', c.adrs || ''].join(' ').trim(), kind: c.corpBsnsDivNm,
+        match: dbrNorm_(c.corpNm) === key ? 'exact' : 'part' }));
+      try { dbrDictAdd_(Object.keys(byNo).filter(b => byNo[b].name).map(b => [b, byNo[b].name])); } catch (e) {}
+    }
+    if (!Object.keys(byNo).some(b => byNo[b].match === 'exact')) {
+      dict.map(c => ({ c: c, sc: dbrSimilar_(key, dbrNorm_(c.name)) })).filter(x => x.sc >= 0.5 && !byNo[x.c.bizno])
+        .sort((a, b) => b.sc - a.sc).slice(0, 6).forEach(x => put(x.c.bizno, { name: x.c.name, match: 'similar' }));
+    }
+  }
+  const rank = o => o.match === 'exact' || dbrNorm_(o.name) === key ? 0 : o.match === 'similar' ? 2 : 1;
+  const list = Object.keys(byNo).map(k => byNo[k]).sort((a, b) => rank(a) - rank(b) || String(a.name).length - String(b.name).length).slice(0, 15);
+  const res = dbrFetchMany_(list.map(o => ({ url: DBR_USR + 'getUnptRsttCorpInfo02', params: { numOfRows: 100, pageNo: 1, inqryDiv: '1', bizno: o.bizno } })));
+  let errs = 0, lastErr = '';
+  res.forEach((r, i) => { if (r.err) { errs++; lastErr = r.err; list[i].error = '제재 조회 실패'; return; }
+    dbrItems_(r.body).forEach(x => { list[i].name = list[i].name || x.corpNm || ''; list[i].sanctions.push(dbrSanction_(x)); }); });
+  DBR_TRACE.push({ api: '제재 조회(사업자번호)', n: list.length, calls: res.length, err: errs ? errs + '번 실패: ' + lastErr : '' });
+  if (isNo && list[0] && !list[0].ceo) {
+    try { const c = dbrItems_(dbrCall_(DBR_USR + 'getPrcrmntCorpBasicInfo02', { numOfRows: 1, pageNo: 1, inqryDiv: '3', bizno: digits }))[0];
+      if (c) Object.assign(list[0], { name: list[0].name || c.corpNm, ceo: c.ceoNm, addr: [c.rgnNm || '', c.adrs || ''].join(' ').trim(), kind: c.corpBsnsDivNm }); } catch (e) {}
+  }
+  let hist = []; try { hist = dbrHistory_(); } catch (e) {}
+  list.forEach(o => hist.forEach(h => { if (h.bizno === o.bizno) { o.sanctions.push(h); if (!o.name) o.name = h.corpNm; } }));
+  const today = dbrDay_(new Date());
+  list.forEach(o => { const seen = {};
+    o.sanctions = o.sanctions.filter(x => { const k = [x.start, x.end, x.instt, x.doc].join('|'); if (seen[k]) return false; seen[k] = 1; return true; })
+      .sort((a, b) => ((b.end >= today) - (a.end >= today)) || String(b.start).localeCompare(String(a.start)));
+    o.active = o.sanctions.some(x => !x.end || x.end >= today);
+    o.match = rank(o) === 0 ? 'exact' : o.match === 'similar' ? 'similar' : 'part'; });
+  list.sort((a, b) => (rank(a) - rank(b)) || (b.active - a.active) || (b.sanctions.length - a.sanctions.length));
+  return { items: list, today: today, histN: hist.length, note: list.length ? '' : dbrTrace_() };
+}
+/** 편집기에서 직접 실행(처음 한 번 권장): 제재 이력을 '제재이력' 시트에 모은다 */
+function buildDebarHistory() { DBR_TRACE = []; const L = dbrHistory_(true); console.log(dbrTrace_()); console.log('제재 이력 ' + L.length + '건'); }

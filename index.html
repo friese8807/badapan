@@ -1034,6 +1034,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .rvx .chip{border:1px solid var(--line);background:var(--solid);color:var(--ink);font:inherit;font-size:13px;font-weight:600;border-radius:999px;height:32px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .rvx .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .rvx .note{font-size:12.5px;color:var(--muted);line-height:1.55;margin:10px 4px}
+.rvx .dbbox{display:flex;gap:8px;margin:10px 0 4px}.rvx .dbbox input{flex:1;min-width:0;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--ink)}.rvx .dbbox .btn{width:auto;margin:0;padding:0 20px}
+.rvx .vC{margin-top:14px;border-radius:20px;padding:20px 16px 6px;text-align:center;cursor:pointer}
+.rvx .vC.v-ban{background:var(--p-stop);color:var(--p-stop-ink)}.rvx .vC.v-past{background:var(--p-warn);color:var(--p-warn-ink)}.rvx .vC.v-ok{background:var(--p-go);color:var(--p-go-ink)}
+.rvx .vC .ringbox{position:relative;width:132px;height:132px;margin:0 auto}
+.rvx .vC .ring{width:132px;height:132px}.rvx .vC .ring circle{fill:none;stroke-width:11}.rvx .vC .ring .bg{stroke:currentColor;opacity:.15}.rvx .vC .ring .fg{stroke:currentColor;stroke-linecap:round}
+.rvx .vC .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.rvx .vC .ctr b{font-size:36px;font-weight:800;line-height:1}.rvx .vC .ctr small{font-size:12px;font-weight:700;margin-top:3px}
+.rvx .vC .st{font-size:22px;font-weight:800;margin-top:8px}.rvx .vC .who{font-size:16px;font-weight:700;margin-top:4px;word-break:keep-all}.rvx .vC .sm{font-size:12.5px;opacity:.8;margin-top:2px}
+.rvx .vC .pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:14px}.rvx .vC .pills span{background:rgba(255,255,255,.6);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700}
+@media (prefers-color-scheme:dark){.rvx .vC .pills span{background:rgba(0,0,0,.25)}}
+.rvx .vC .more{text-align:center;font-size:12.5px;color:inherit;opacity:.75;padding:10px 0 12px}
+.rvx .hist{background:var(--solid);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
+.rvx .hi{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}.rvx .hi:first-child{border-top:0}
+.rvx .hi>i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--muted);opacity:.5}.rvx .hi.on>i{background:var(--p-stop-ink);opacity:1;box-shadow:0 0 0 4px var(--p-stop)}
+.rvx .hi .tx{flex:1;min-width:0}.rvx .hi .tx b{display:block;font-size:14.5px}.rvx .hi.on .tx b{color:var(--p-stop-ink)}
+.rvx .hi .tx small{display:block;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvx .dkv{margin:14px 0 0}.rvx .dkv h4{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:13.5px;font-weight:800}.rvx .dkv h4::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--accent)}
+.rvx .dkv dl{display:grid;grid-template-columns:6.6em 1fr;margin:0;border-top:2px solid var(--accent);font-size:13px}
+.rvx .dkv dt,.rvx .dkv dd{margin:0;padding:8px 10px;border-bottom:1px solid var(--line);word-break:keep-all;overflow-wrap:anywhere;line-height:1.45}
+.rvx .dkv dt{background:var(--box);color:var(--muted);font-weight:600;white-space:nowrap}.rvx .dkv dd{font-weight:600}
 .rvx .crow{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .rvx .crow:first-child{border-top:0}
 .rvx .crow .nm{flex:1;min-width:0}
@@ -1889,7 +1908,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796575060';
+const BUILD = '1796603484';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -3488,7 +3507,7 @@ const KA_F = [['all', '전체'], ['mine', '우리 참여'], ['watch', '감시 �
 const kaOf = r => r.mine ? 'mine' : r.via === '감시 공고' ? 'watch' : 'rival';
 function kaeView() {
   const seg = S.kseg || (S.kseg = LS.get('kseg', 'res'));
-  return segs('data-kseg', seg, [['res', '개찰 결과'], ['rival', '경쟁사 전적']]) + (seg === 'rival' ? renderRival() : renderOpenings());
+  return segs('data-kseg', seg, [['res', '개찰 결과'], ['rival', '경쟁사 전적'], ['debar', '부정당 업체']]) + (seg === 'rival' ? renderRival() : seg === 'debar' ? renderDebar() : renderOpenings());
 }
 async function loadOpenings(force) {
   if (KA.busy || (!force && S.ka && Date.now() - KA.at < 3 * 60e3)) return;
@@ -3542,7 +3561,92 @@ document.addEventListener('click', e => {
   const kf = t.closest('[data-kf]'); if (kf) { S.kf = kf.dataset.kf; return rerender(); }
   if (t.closest('[data-kreload]')) { KA.err = ''; return loadOpenings(true); }
   const k = t.closest('[data-kae]'); if (k) return kaOpen(k.dataset.kae);
+  if (t.closest('[data-dbgo]')) return doDebar();
+  const cp = t.closest('[data-corp]'); if (cp) return openCorp(cp.dataset.corp);
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'dbq' && !e.isComposing) { e.preventDefault(); doDebar(); } });
+/* ══ 부정당업체 검색 (개찰알림 앱에서 옮겨 옴) — 업체 이름이나 사업자번호로 나라장터 부정당제재 여부·지난 제재 이력 ══ */
+const DB = { q: LS.get('dbq', ''), found: null };
+function demoDebar(text) {
+  const t = AppKit.kstDate(), q = String(text || '').replace(/\(주\)|㈜|주식회사|\s|-/g, '');
+  const C = [
+    { bizno: '2148812345', name: '(주)지오스토리', ceo: '김OO', addr: '서울특별시 금천구 가산디지털1로', kind: '용역', sanctions: [] },
+    { bizno: '1078654321', name: '지오시스템(주)', ceo: '박OO', addr: '경기도 성남시 분당구', kind: '물품·용역',
+      sanctions: [{ doc: '부정당업자 입찰참가자격 제한', start: '2025-03-10', end: '2025-09-09', instt: '한국토지주택공사', law: '공공기관의 운영에 관한 법률', clause: '제39조제2항', reason: '계약을 이행하지 아니한 자', status: '제재종료', days: '184' }] },
+    { bizno: '6058177001', name: '(주)지오나라공간', ceo: '이OO', addr: '부산광역시 해운대구', kind: '용역',
+      sanctions: [{ doc: '부정당업자 제재처분 통보', start: AppKit.addDays(t, -335), end: AppKit.addDays(t, 73), instt: '해양수산부 국립해양조사원', law: '국가를 당사자로 하는 계약에 관한 법률', clause: '제27조제1항제6호', reason: '관계 공무원에게 뇌물을 준 자', status: '제재중', days: '181' },
+        { doc: '입찰참가자격 제한 처분', start: '2022-04-11', end: '2022-10-10', instt: '한국수자원공사', law: '공공기관의 운영에 관한 법률', clause: '제39조제2항', reason: '정당한 이유 없이 계약을 이행하지 아니한 자', status: '제재종료', days: '183' }] },
+  ];
+  let hit = C.filter(c => (c.name + c.bizno).replace(/\(주\)|\s/g, '').includes(q)).map(c => Object.assign({ match: 'part' }, c));
+  if (!hit.length && q.length >= 3) hit = C.filter(c => [...q].filter(ch => c.name.includes(ch)).length >= q.length - 1).map(c => Object.assign({ match: 'similar' }, c));
+  hit.forEach(c => c.active = c.sanctions.some(x => x.end >= t)); hit.sort((a, b) => b.active - a.active);
+  return { items: hit, today: t, note: '' };
+}
+const bizFmt = b => String(b || '').replace(/^(\d{3})(\d{2})(\d{5})$/, '$1-$2-$3');
+const debarState = o => o.error ? ['t-dash', '조회 실패'] : o.active ? ['t-stop', '제재 중'] : o.sanctions.length ? ['t-warn', '지난 제재'] : ['t-go', '제재 없음'];
+const dbPeriod = x => (x.start || '?').replace(/-/g, '.') + ' ~ ' + (x.end || '').replace(/-/g, '.');
+const dbYmd = d => String(d || '').slice(2).replace(/-/g, '.');
+const DB_REASONS = [[/뇌물/, '뇌물 제공'], [/담합/, '입찰 담합'], [/허위|위조|변조/, '허위·위조 서류'], [/하도급/, '하도급 위반'], [/부실|조잡/, '부실 이행'],
+  [/안전|사망|재해/, '안전조치 위반'], [/계약을 이행하지|계약을 체결.*않|정당한 이유 없이/, '계약 불이행'], [/입찰.*방해|공정한 집행/, '입찰 방해'], [/사기|부정한 행위/, '부정행위'], [/개인정보|정보.*유출/, '정보 유출'], [/조세|체납/, '조세 포탈']];
+const dbReason = x => { const t = (x.reason || '') + ' ' + (x.clause || ''); const m = DB_REASONS.find(([r]) => r.test(t)); return m ? m[1] : (x.reason || x.clause || '사유 미상').replace(/\(.*?\)/g, '').slice(0, 14); };
+const dbLeft = x => Math.round((new Date(x.end + 'T00:00:00Z') - new Date(DB.found.today + 'T00:00:00Z')) / 864e5);
+const dbPct = x => { const a = new Date(x.start + 'T00:00:00Z'), b = new Date(x.end + 'T00:00:00Z'), n = new Date(DB.found.today + 'T00:00:00Z'); return Math.max(0, Math.min(100, Math.round((n - a) / (b - a) * 100))); };
+/* 날짜가 이상한 모양으로 와도 2025-12-17로 바로잡고, 같은 제재는 하나만 */
+function fixDebar(F) {
+  const d = v => { v = String(v || ''); const m = v.match(/(\d{4})-(\d\d)-(\d\d)/); if (m) return m[0]; const t = new Date(v.replace(/\s*\(.*\)$/, '')); return isNaN(t) ? '' : AppKit.kstDate(t); };
+  (F.items || []).forEach(o => { const seen = {};
+    o.sanctions = (o.sanctions || []).map(x => Object.assign({}, x, { start: d(x.start), end: d(x.end) }))
+      .filter(x => { const k = [x.start, x.end, x.instt].join('|'); if (seen[k]) return false; seen[k] = 1; return true; });
+    o.active = o.sanctions.some(x => x.end && x.end >= F.today); });
+  return F;
+}
+async function doDebar() {
+  const el = document.getElementById('dbq'); if (el) DB.q = el.value.trim();
+  if (!DB.q) return AppKit.toast('업체 이름이나 사업자번호를 넣어 주세요');
+  LS.set('dbq', DB.q); DB.found = 'busy'; rerender();
+  try { DB.found = fixDebar(await api('debar', { text: DB.q })); }
+  catch (e) { DB.found = { error: e.message || '찾지 못했어요' }; }
+  if (tabs.current === 'rival' && S.kseg === 'debar') rerender();
+}
+function openCorp(bizno) {
+  const o = (DB.found?.items || []).find(x => x.bizno === bizno); if (!o) return;
+  const [cls, lab] = debarState(o);
+  sb.innerHTML = `<div class="rvx"><div class="dt"><div class="tags" style="display:flex;gap:5px"><span class="tag ${cls}">${lab}</span>${o.kind ? '<span class="tag">' + esc(o.kind) + '</span>' : ''}</div>
+    <h2>${rvNm(o.name || '(이름 없음)')}</h2><div class="org">사업자번호 ${bizFmt(o.bizno)}${o.ceo ? ' · 대표 ' + esc(o.ceo) : ''}</div>
+    ${o.addr ? `<dl class="facts"><dt>주소</dt><dd>${esc(o.addr)}</dd></dl>` : ''}
+    ${o.sanctions.length ? o.sanctions.map((x, i) => `<div class="dkv"><h4>제재 ${o.sanctions.length > 1 ? i + 1 : ''} ${x.end >= DB.found.today ? '<span class="tag t-stop">진행 중</span>' : '<span class="tag">끝남</span>'}</h4><dl>
+      <dt>제재기간</dt><dd>${dbPeriod(x)}${+x.days ? ' (' + esc(x.days) + '일)' : ''}</dd><dt>제재기관</dt><dd>${esc(x.instt || '-')}</dd>
+      <dt>사유</dt><dd>${esc(x.reason || '-')}</dd><dt>근거법령</dt><dd>${esc(x.law || '-')}${x.clause ? ' ' + esc(x.clause) : ''}</dd>
+      ${x.doc ? `<dt>문서명</dt><dd>${esc(x.doc)}</dd>` : ''}${x.status ? `<dt>상태</dt><dd>${esc(x.status)}</dd>` : ''}</dl></div>`).join('')
+      : '<div class="ak-empty">나라장터에 등록된 부정당제재가 없어요.</div>'}
+    <p class="note" style="text-align:center;word-break:keep-all">조회 시점의 나라장터(조달청) 자료예요. 입찰 전에는 나라장터에서 한 번 더 확인하세요.</p></div></div>`;
+  sb.scrollTop = 0; if (!sheet.isOpen) openSheet();
+}
+const dbHist = o => o.sanctions.length < (o.active ? 2 : 1) ? '' : `<div class="sec">제재 이력 <span class="n">${o.sanctions.length}건</span><span class="r">2016.9 이후</span></div><div class="hist">` + o.sanctions.map(x => {
+  const on = x.end >= DB.found.today;
+  return `<div class="hi ${on ? 'on' : ''}" data-corp="${o.bizno}"><i></i><div class="tx"><b>${esc(dbReason(x))}</b><small class="num">${dbYmd(x.start)} ~ ${dbYmd(x.end)}${+x.days ? ' · ' + esc(x.days) + '일' : ''}</small><small>${esc(x.instt || '')}</small></div><span class="tag ${on ? 't-stop' : ''}">${on ? '진행 중' : '끝남'}</span></div>`; }).join('') + '</div>';
+function renderDebar() {
+  const F = DB.found;
+  const box = `<div class="dbbox"><input id="dbq" type="search" placeholder="업체 이름 또는 사업자번호" value="${esc(DB.q)}" autocomplete="off" enterkeyhint="search"><button class="btn" data-dbgo type="button">찾기</button></div>`;
+  const crow = r => { const [cls, lab] = debarState(r); return `<div class="crow" data-corp="${r.bizno}"><div class="nm"><b>${rvNm(r.name)}</b><small class="num">${bizFmt(r.bizno)}${r.ceo ? ' · ' + esc(r.ceo) : ''}</small></div><span class="tag ${cls}">${lab}</span></div>`; };
+  if (F === 'busy') return box + '<div class="ak-empty">사업자번호를 찾고 제재 이력을 확인하는 중이에요…<br><small>처음 한 번은 30초쯤 걸릴 수 있어요</small></div>';
+  if (F?.error) return box + `<div class="ak-empty">${esc(F.error)}<br><button class="chip" data-dbgo type="button">다시 시도</button></div>`;
+  if (!F) return box + `<p class="note">업체 이름을 넣으면 사업자번호를 찾아 나라장터 부정당제재 여부를 바로 알려 드려요. 사업자번호(10자리)를 넣어도 돼요. 끝난 제재도 2016년 9월 이후 것까지 보여 드려요.</p>`;
+  if (F.items.length && F.items[0].match === 'similar')
+    return box + `<div class="ak-empty" style="padding-bottom:8px">‘${esc(DB.q)}’와 같은 이름은 못 찾았어요.</div><div class="sec">혹시 이 업체인가요? <span class="n">${F.items.length}곳</span></div><div class="clist">${F.items.map(crow).join('')}</div>`;
+  if (!F.items.length) return box + '<div class="ak-empty">찾은 업체가 없어요. 이름을 다시 확인하거나 사업자번호(10자리)로 찾아 보세요.' + (F.note ? '<br><small style="display:block;margin-top:10px;font-size:11.5px">' + esc(F.note) + '</small>' : '') + '</div>';
+  const [o, ...rest] = F.items, x = o.sanctions[0];
+  const v = o.active ? ['v-ban', '제재 중'] : o.sanctions.length ? ['v-past', '제재 끝남'] : ['v-ok', '제재 없음'];
+  const ring = x && o.active ? `<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="${(326.7 * (100 - dbPct(x)) / 100).toFixed(1)} 326.7" transform="rotate(-90 60 60)"/></svg>
+    <div class="ctr"><b class="num">${dbLeft(x)}</b><small>일 남음</small></div>` : `<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/></svg><div class="ctr"><b style="font-size:40px">${o.sanctions.length ? '–' : '✓'}</b></div>`;
+  return box + `<div class="vC ${v[0]}" data-corp="${o.bizno}"><div class="ringbox">${ring}</div>
+    <div class="st">${v[1]}</div><div class="who">${rvNm(o.name)}</div><div class="sm num">${bizFmt(o.bizno)}${o.ceo ? ' · 대표 ' + esc(o.ceo) : ''}</div>
+    ${x ? `<div class="pills"><span>${esc(dbReason(x))}</span><span>${esc((x.instt || '').split(' ').pop())}</span><span class="num">${o.active ? '~' + dbYmd(x.end) : dbYmd(x.end) + ' 끝'}</span></div>
+      <div class="more">눌러서 자세히 ›</div>` : '<div class="sm" style="margin:8px 0 12px">나라장터에 등록된 부정당제재 기록이 없어요</div>'}</div>
+    ${dbHist(o)}
+    ${rest.length ? `<div class="sec">${rest.every(r => r.match === 'similar') ? '혹시 이 업체인가요?' : '비슷한 이름'} <span class="n">${rest.length}곳</span></div><div class="clist">${rest.map(crow).join('')}</div>` : ''}
+    <p class="note" style="text-align:center">조회 시점의 나라장터(조달청) 자료예요. 입찰 전에는 나라장터에서 한 번 더 확인하세요.</p>`;
+}
 /* 예시 자료 (서버 openings 와 같은 모양) */
 function demoOpenings() {
   const T = AppKit.kstDate(), D = n => AppKit.addDays(T, -n), B = (rank, name, rate, base, o = {}) => ({ rank, name, rate, amount: Math.round(base * rate / 100 / 1000) * 1000, mine: false, rival: false, ...o });
@@ -4021,6 +4125,7 @@ const Demo = (() => {
       case 'projDel': D.projects = D.projects.filter(x => x.id !== p.id); return D.projects;
       case 'sessionOut': D.sessions = D.sessions.filter(s => s.id !== p.id); return D.sessions;
       case 'approve': case 'reject': D.admin.pending = D.admin.pending.filter(u => u.id !== p.id); if (a === 'approve') D.admin.memberCount++; return D.admin;
+      case 'debar': return demoDebar(p.text);
       case 'keywords': D.admin.keywords = { words: p.words, orgs: p.orgs, exclude: p.exclude, exOrgs: p.exOrgs || [] }; return D.admin.keywords;
       case 'members': return D.members.map((n, i) => ({ id: 'm' + i, name: n, company: i % 3 === 1 ? '엘티메트릭' : '올포랜드', team: '해양SI 1팀', role: i ? 'member' : 'admin', email: i === 4 ? '' : 'user' + i + '@example.com', last: iso(i * 7), digest: i % 3 !== 2, notify: i % 2 === 0 }));
       case 'memberMail': return {};
