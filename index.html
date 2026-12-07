@@ -1908,7 +1908,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796603484';
+const BUILD = '1796613762';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2654,7 +2654,7 @@ function absenceSheet() {
     ${!A.on ? `<div class="card"><b>아직 연결되지 않았어요</b><div class="sub" style="margin-top:6px">관리자가 서버(Apps Script) → 프로젝트 설정 → 스크립트 속성에 <b>ABSENCE_CALENDAR_ID</b> 를 넣으면 보여요. 값은 캘린더 설정의 '캘린더 ID'예요.${A.err ? '<br>' + esc(A.err) : ''}</div></div>` :
     `${head}${grid}
     <div class="alg"><span><i class="v"></i>휴가</span><span><i class="p"></i>반차·시간</span><span><i class="t"></i>출장</span></div>
-    <p class="note" style="margin:8px 0 0">이 주 출장자 ${trips}명 · 날짜를 누르면 그날만, 칸${canMap ? '·핀' : ''}을 누르면 자세히 보여요${day ? ' (다시 누르면 전체)' : ''} · 굵은 이름은 오늘 부재</p>${tripMap}<p class="note" style="margin:8px 0 0">'해양사업본부(휴가&출장)' 캘린더에서 가져와요. 팀 안에서만 보는 정보예요.</p>`}`;
+    <p class="note" style="margin:8px 0 0">이 주 출장자 ${trips}명 · 날짜를 누르면 그날만, 칸${canMap ? '·핀' : ''}을 누르면 자세히 보여요${day ? ' (다시 누르면 전체)' : ''} · 굵은 이름은 오늘 부재</p>${tripMap}<p class="note" style="margin:8px 0 0">'해양사업본부(휴가&출장)' 캘린더와 팀 캘린더(SI팀·조사팀·공통·연구소)의 출장자를 함께 가져와요. 팀 안에서만 보는 정보예요.</p>`}`;
   openSheet();
 }
 

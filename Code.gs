@@ -633,7 +633,7 @@ function absFor_(A, role) {
 }
 function absence_() {
   const id = prop_('ABSENCE_CALENDAR_ID'); if (!id) return { on: false, list: [] };
-  const cache = CacheService.getScriptCache(), hit = cache.get('absence4'); if (hit) return JSON.parse(hit);
+  const cache = CacheService.getScriptCache(), hit = cache.get('absence5'); if (hit) return JSON.parse(hit);
   const cal = CalendarApp.getCalendarById(id); if (!cal) return { on: false, list: [], err: '캘린더를 열 수 없어요(공유 확인)' };
   const td = new Date(today_() + 'T00:00:00+09:00'), wd = (td.getUTCDay() + (td.getUTCHours() >= 15 ? 1 : 0)) % 7;   // 한국 요일
   const t0 = new Date(td.getTime() - ((wd + 6) % 7) * 864e5), t1 = new Date(t0.getTime() + 14 * 864e5), out = [];   // 이번 주 월요일부터 2주
@@ -659,9 +659,41 @@ function absence_() {
       items.forEach(x => out.push(Object.assign({ date }, x)));
     }
   });
+  try { teamTrips_(cal, t0, t1, out); } catch (e) { console.log('팀 캘린더 출장 읽기 실패: ' + e); }
   const res = { on: true, list: out };
-  cache.put('absence4', JSON.stringify(res), 3900);   // 65분(점검을 한 번 건너뛰어도 남게) — 30분마다 점검(healthWatch)이 새로 읽어 두므로 앱을 열 때 달력(4초)을 기다리지 않는다
+  cache.put('absence5', JSON.stringify(res), 3900);   // 65분(점검을 한 번 건너뛰어도 남게) — 30분마다 점검(healthWatch)이 새로 읽어 두므로 앱을 열 때 달력(4초)을 기다리지 않는다
   return res;
+}
+/* 팀 캘린더(이름이 '해양사업본부('로 시작하는 다른 캘린더: SI팀·조사팀·공통·연구소)에 적힌 출장도 부재에 넣는다.
+   - 사람: 설명의 '출장자 :', '참석:', '참석자 :' 줄에서 본부 사람 이름만(최근 90일 휴가·출장 캘린더·회원 명단에 있는 이름) — 외부인은 뺀다
+   - 출장으로 보는 일정: 제목·설명에 '출장'이 있거나, 장소(location 또는 제목의 '@ 장소')가 사옥 밖인 것
+   - 휴가·출장 캘린더에 이미 같은 날 출장으로 있는 사람은 다시 넣지 않는다 */
+function teamTrips_(absCal, t0, t1, out) {
+  const roster = {};
+  absCal.getEvents(new Date(t0.getTime() - 90 * 864e5), t1).forEach(ev => String(ev.getDescription() || '').split(/\n/).forEach(l => {
+    const m = l.match(/^\s*(.+?)\/\((.+?)\)\s*(\S+)\s*:/); if (m) roster[m[3]] = { team: m[1].trim(), rank: m[2].trim() }; }));
+  try { rows_('회원').forEach(u => { if (u.status === 'active' && u.name && !roster[u.name]) roster[u.name] = { team: String(u.team || ''), rank: '' }; }); } catch (e) {}
+  const has = {}; out.forEach(a => { if (a.type === '출장') has[a.date + '|' + a.name] = 1; });
+  const absId = absCal.getId(), office = /마곡|사옥|본사|404호|회의실|사무실|올포랜드|온라인|화상|zoom|teams|webex/i;
+  CalendarApp.getAllCalendars().filter(c => c.getId() !== absId && /^해양사업본부\(/.test(c.getName())).forEach(c => c.getEvents(t0, t1).forEach(ev => {
+    const title = String(ev.getTitle() || ''), desc = String(ev.getDescription() || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '');
+    const at = (title.match(/@\s*(.+)$/) || [])[1] || '', loc = String(ev.getLocation() || '').trim(), place = (at || loc).trim();
+    if (!/출장/.test(title + desc) && !(place && !office.test(place))) return;
+    const names = [];
+    desc.split(/\n/).forEach(l => { const m = l.match(/(?:출장자|참석자|참석|동행)\s*[:：]\s*(.+)/); if (!m) return;
+      m[1].split(/[,，、·\/]+/).forEach(w => { w = w.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).pop() || ''; if (roster[w] && names.indexOf(w) < 0) names.push(w); }); });
+    if (!names.length) return;
+    const allDay = ev.isAllDayEvent(), when = allDay ? '' : kst_(ev.getStartTime(), 't') + '~' + kst_(ev.getEndTime(), 't');
+    const note = clip_(title.replace(/@.*$/, '').trim(), 80), g = place ? geo_(place.replace(/,.*$/, '')) : null;
+    for (let d = new Date(Math.max(ev.getStartTime(), t0)); d < ev.getEndTime() && d < t1; d = new Date(d.getTime() + 864e5)) {
+      const date = kst_(d, 'd');
+      names.forEach(n => { if (has[date + '|' + n]) return; has[date + '|' + n] = 1;
+        const it = { date, name: n, type: '출장', label: '출장', team: roster[n].team, rank: roster[n].rank, when, note, place: clip_(place, 60), src: 'team' };
+        if (g) { it.lat = g.lat; it.lon = g.lon; it.at = g.at; }
+        out.push(it); });
+      if (!allDay) break;
+    }
+  }));
 }
 /** 출장지 글자 → 좌표. 뒤 단어를 하나씩 떼어 가며 찾고, 찾은 값은 오래 기억한다 (Apps Script 내장 지오코더, 키 필요 없음) */
 function geo_(place) {
