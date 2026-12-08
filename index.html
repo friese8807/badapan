@@ -1954,7 +1954,7 @@ const Long = (() => {
 (() => { const t0 = Date.now(), M = ['올포오션을 여는 중…', '공고와 현장 날씨를 불러오는 중…', '조금 오래 걸리고 있어요…'];
   const iv = setInterval(() => { const b = document.querySelector('.ak-boot'); if (!b) return clearInterval(iv); const sec = Math.round((Date.now() - t0) / 1000);
     document.getElementById('bootMsg').textContent = M[sec < 3 ? 0 : sec < 10 ? 1 : 2]; document.getElementById('bootSub').textContent = sec >= 3 ? `${sec}초째 · 구글 서버가 깨어나는 중이면 10~20초 걸릴 수 있어요` : ''; }, 1000); })();
-const BUILD = '1796625589';
+const BUILD = '1796738013';
 AppKit.fixViewport();
 setTimeout(() => window.fitScreen && fitScreen(), 0);
 AppKit.autoUpdate(BUILD);
@@ -2831,18 +2831,23 @@ function histBlock(b) {
 /* 제외 단어 추가 (관리자): 제목에서 뽑은 단어를 누르거나 직접 써서 '빼고 싶은 단어'에 넣는다 → 다음 불러오기부터 그 단어가 든 공고는 안 보임 */
 const EX_STOP = ['및', '등', '위한', '사업', '용역', '구축', '운영', '년', '연도', '차', '단계'];
 const exWords = b => [...new Set(String(b.title || '').replace(/\d{4}년도?|\(.*?\)|\[.*?\]/g, ' ').split(/[^가-힣A-Za-z0-9]+/).filter(w => w.length >= 2 && !EX_STOP.includes(w)))].slice(0, 12);
-const exHit = w => w ? (S.data.bids || []).filter(x => String(x.title || '').includes(w)).length : 0;
+const exHit = ws => (ws = [].concat(ws).filter(Boolean)).length ? (S.data.bids || []).filter(x => ws.some(w => String(x.title || '').includes(w))).length : 0;
+/* 고른 단어(여러 개) + 칸에 쓴 단어(쉼표로 여러 개) */
+const exPicked = () => [...new Set([...document.querySelectorAll('[data-exword].on')].map(x => x.dataset.exword)
+  .concat(String(document.getElementById('exw')?.value || '').split(/[,，]+/).map(x => x.trim())).filter(w => w.length >= 2))];
 const exPanel = b => `<div class="expn" id="expn">
-    <div class="sub" style="margin-bottom:6px">단어를 누르거나 직접 써 주세요. 이 단어가 제목에 든 공고는 바로 목록에서 빠져요 ('불참'·'보류'를 누른 공고도 빠지고, 관심 표시·'참여'·담당 공고만 남아요).</div>
+    <div class="sub" style="margin-bottom:6px">단어를 여러 개 눌러 고르거나 직접 써 주세요(쉼표로 여러 개). 고른 단어가 제목에 든 공고는 바로 목록에서 빠져요 ('불참'·'보류'를 누른 공고도 빠지고, 관심 표시·'참여'·담당 공고만 남아요).</div>
     <div class="exw">${exWords(b).map(w => `<button type="button" data-exword="${esc(w)}">${esc(w)}</button>`).join('')}</div>
-    <div class="exrow"><input id="exw" maxlength="20" placeholder="빼고 싶은 단어" autocomplete="off"><button class="btn" type="button" data-exadd="${esc(b.id)}">추가</button></div>
+    <div class="exrow"><input id="exw" maxlength="60" placeholder="빼고 싶은 단어 (쉼표로 여러 개)" autocomplete="off"><button class="btn" type="button" data-exadd="${esc(b.id)}">추가</button></div>
     <div class="sub" id="exhit" style="min-height:1.3em;margin-top:4px"></div>
     ${(S.data.admin.keywords.exclude || []).length ? `<div class="sub">지금 빼는 단어 ${S.data.admin.keywords.exclude.length}개: ${S.data.admin.keywords.exclude.map(esc).join(', ')}</div>` : ''}
     <div class="exorg"><div class="sub" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">기관 통째로 빼기</div>
     ${[...new Set([b.org, b.demand].filter(Boolean))].map(o => `<div class="exorow"><span><b>${esc(o)}</b><small>지금 목록 ${exOrgHit(o)}건</small></span><button class="btn ghost" type="button" data-exorg="${esc(o)}">빼기</button></div>`).join('')}
     ${(S.data.admin.keywords.exOrgs || []).length ? `<div class="sub" style="margin-top:4px">지금 빼는 기관 ${S.data.admin.keywords.exOrgs.length}곳: ${S.data.admin.keywords.exOrgs.map(esc).join(', ')}</div>` : ''}</div></div>`;
 const exOrgHit = o => (S.data.bids || []).filter(x => (x.org + ' ' + (x.demand || '')).includes(o)).length;
-const exHitShow = () => { const w = document.getElementById('exw')?.value.trim(), o = document.getElementById('exhit'); if (o) o.textContent = w && w.length >= 2 ? `지금 목록에서 ${exHit(w)}건에 이 단어가 있어요` : ''; };
+const exHitShow = () => { const ws = exPicked(), o = document.getElementById('exhit'), btn = document.querySelector('[data-exadd]');
+  if (o) o.textContent = ws.length ? `${ws.length}개 고름 · 지금 목록에서 ${exHit(ws)}건이 빠져요` : '';
+  if (btn) btn.textContent = ws.length > 1 ? `${ws.length}개 추가` : '추가'; };
 const canEx = () => isAdmin() && !!S.data.admin?.keywords;
 function bidSheet(id) {
   const b = S.data.bids.find(x => x.id === id); if (!b) return;
@@ -3934,7 +3939,7 @@ function demoRivals() {
 let bidQT = 0;
 document.addEventListener('input', e => {
   /* 검색칸은 다시 그리지 않고 아래 목록만 바꾼다 — 칸을 새로 만들면 한글 조합이 끊겨 'ㅎㅐㅇㅑㅇ'처럼 풀려 들어간다 */
-  if (e.target.id === 'exw') { document.querySelectorAll('[data-exword]').forEach(x => x.classList.remove('on')); exHitShow(); }
+  if (e.target.id === 'exw') exHitShow();
   if (e.target.id === 'bidQ') { S.bidQ = e.target.value; clearTimeout(bidQT); bidQT = setTimeout(() => {
     const box = document.getElementById('bidBody'); if (!box) return; MK.clear(box); box.innerHTML = bidBodyH(); mountMaps(box); }, 120); }
 });
@@ -4028,14 +4033,15 @@ document.addEventListener('click', async e => {
       setTimeout(() => document.getElementById('wWord')?.focus(), 300); return AppKit.toast('낱말을 확인하고 \'넣기\'를 눌러 주세요'); }
     if ((el = q('[data-star]'))) { const b = S.data.bids.find(x => x.id === el.dataset.star); const on = !b.mine; await api('bidStar', { id: b.id, on }); patchBid(b.id, { mine: on }); return AppKit.toast(on ? '관심 공고에 넣었어요' : '관심을 뺐어요'); }
     if ((el = q('[data-extoggle]'))) { const pn = document.getElementById('expn'); pn?.classList.toggle('open'); if (pn?.classList.contains('open')) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-    if ((el = q('[data-exword]'))) { const i = document.getElementById('exw'); i.value = el.dataset.exword; document.querySelectorAll('[data-exword]').forEach(x => x.classList.toggle('on', x === el)); exHitShow(); return; }
-    if ((el = q('[data-exadd]'))) { const w = document.getElementById('exw').value.trim(), k = S.data.admin.keywords, ex = k.exclude || [];
-      if (w.length < 2) return AppKit.toast('두 글자 이상 써 주세요');
-      if (ex.includes(w)) return AppKit.toast(`'${w}'는 이미 빼는 단어예요`);
-      if (ex.length >= 500) return AppKit.toast('빼는 단어는 500개까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
+    if ((el = q('[data-exword]'))) { el.classList.toggle('on'); exHitShow(); return; }
+    if ((el = q('[data-exadd]'))) { const k = S.data.admin.keywords, ex = k.exclude || [], all = exPicked();
+      if (!all.length) return AppKit.toast('단어를 고르거나 두 글자 이상 써 주세요');
+      const ws = all.filter(w => !ex.includes(w));
+      if (!ws.length) return AppKit.toast(all.length > 1 ? '고른 단어는 모두 이미 빼는 단어예요' : `'${all[0]}'는 이미 빼는 단어예요`);
+      if (ex.length + ws.length > 500) return AppKit.toast('빼는 단어는 500개까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
       el.disabled = true;
-      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: [...ex, w], exOrgs: k.exOrgs || [] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
-      sheet.close(); AppKit.toast(`'${w}'를 빼는 단어에 넣었어요`); return refresh(); }
+      try { S.data.admin.keywords = await api('keywords', { words: k.words, orgs: k.orgs, exclude: [...ex, ...ws], exOrgs: k.exOrgs || [] }); S.data.keywords = S.data.admin.keywords.words; } finally { el.disabled = false; }
+      sheet.close(); AppKit.toast(ws.length > 1 ? `${ws.length}개 단어(${ws.join(', ')})를 빼는 단어에 넣었어요` : `'${ws[0]}'를 빼는 단어에 넣었어요`); return refresh(); }
     if ((el = q('[data-exorg]'))) { const o = el.dataset.exorg, k = S.data.admin.keywords, xo = k.exOrgs || [];
       if (xo.includes(o)) return AppKit.toast(`'${o}'는 이미 빼는 기관이에요`);
       if (xo.length >= 300) return AppKit.toast('빼는 기관은 300곳까지예요. 더보기 → 관리자 → 단어 설정에서 정리해 주세요');
